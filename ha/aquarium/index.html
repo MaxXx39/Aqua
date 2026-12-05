@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1d2e">
+<title>Suivi aquarium</title>
+<style>
+:root{
+  --bg:#0b1d2e; --bg2:#10283f; --card:#143250; --card2:#1a3d61; --line:#24507a;
+  --txt:#e8f1fa; --mut:#8fb0cc; --acc:#3ec7e0; --acc2:#2a9fd6;
+  --ok:#3ccf8e; --low:#5aa8ff; --high:#ff6b6b; --warn:#ffb547;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--card);color:var(--mut);white-space:nowrap}
+.pill.on{background:rgba(60,207,142,.15);color:var(--ok)}
+.pill.off{background:rgba(255,181,71,.15);color:var(--warn)}
+main{padding:14px 14px 20px;max-width:760px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--bg2);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:9px 0 8px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+nav button .ic{font-size:21px;line-height:1}
+nav button.act{color:var(--acc)}
+h2{font-size:16px;margin:22px 2px 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+h2:first-child{margin-top:4px}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut)}
+.small{font-size:12.5px}
+.btn{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
+.btn.pri{background:var(--acc2);border-color:var(--acc2);color:#fff;font-weight:600}
+.btn.dan{background:transparent;border-color:var(--high);color:var(--high)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:active{transform:scale(.97)}
+input,select,textarea{background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;width:100%;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);border-color:transparent}
+label.f{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+/* Saisie */
+.datebar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.datebar input{flex:1}
+.pin{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;background:var(--card);border-radius:var(--r);padding:12px 12px 10px;margin-bottom:8px;border-left:5px solid var(--line);transition:border-color .2s}
+.pin.ok{border-left-color:var(--ok)}.pin.low{border-left-color:var(--low)}.pin.high{border-left-color:var(--high)}
+.pin .name{font-weight:650;font-size:16px}
+.pin .rng{font-size:12px;color:var(--mut)}
+.pin .last{grid-column:1/3;font-size:12.5px;color:var(--mut);display:flex;justify-content:space-between;gap:8px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:22px;cursor:pointer}
+.step input{width:96px;text-align:center;font-size:20px;font-weight:650;padding:8px 4px}
+.adds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.adds .a{background:var(--bg2);border-radius:10px;padding:8px}
+.adds .a span{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
+.savebar{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));margin-top:14px}
+.savebar .btn{width:100%;padding:15px;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.editing{background:rgba(255,181,71,.12);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* Tableau */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tile{background:var(--card);border-radius:var(--r);padding:12px;cursor:pointer;border-top:4px solid var(--line)}
+.tile.ok{border-top-color:var(--ok)}.tile.low{border-top-color:var(--low)}.tile.high{border-top-color:var(--high)}
+.tile .v{font-size:26px;font-weight:700;line-height:1.1}
+.tile .u{font-size:12px;color:var(--mut);font-weight:400}
+.tile .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:2px}
+.c-ok{color:var(--ok)}.c-low{color:var(--low)}.c-high{color:var(--high)}.c-warn{color:var(--warn)}
+.alert{display:flex;gap:10px;padding:11px 12px;border-radius:12px;background:var(--card);margin-bottom:8px;font-size:14px}
+.alert .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:none}
+.alert.high .dot{background:var(--high)}.alert.low .dot{background:var(--low)}.alert.warn .dot{background:var(--warn)}.alert.ok .dot{background:var(--ok)}.alert.info .dot{background:var(--acc)}
+.head{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.head:last-child{border-bottom:0}
+/* Analyse */
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;scrollbar-width:none}
+.chip{background:var(--card);border:1px solid var(--line);color:var(--mut);border-radius:99px;padding:6px 12px;font-size:13.5px;white-space:nowrap;cursor:pointer}
+.chip.act{background:var(--acc2);border-color:var(--acc2);color:#fff}
+svg text{fill:var(--mut);font-size:10px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 12px;font-size:14px}
+.kv b{text-align:right}
+.reco{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(62,199,224,.1);border:1px solid rgba(62,199,224,.3);font-size:14px}
+.reco.w{background:rgba(255,181,71,.1);border-color:rgba(255,181,71,.35)}
+/* Historique */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tblw{overflow-x:auto;background:var(--card);border-radius:var(--r)}
+.tbl th{position:sticky;top:0;background:var(--card2);color:var(--mut);font-weight:600;padding:8px 6px;text-align:right}
+.tbl td{padding:7px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl td:first-child,.tbl th:first-child{text-align:left}
+.tbl tr{cursor:pointer}
+.tbl td.low{color:var(--low);font-weight:650}.tbl td.high{color:var(--high);font-weight:650}
+.tbl td.note{text-align:left;white-space:normal;min-width:140px;color:var(--mut);font-size:12px}
+/* Réglages */
+.ptbl{width:100%;border-collapse:collapse}
+.ptbl td{padding:4px 3px}
+.ptbl input{padding:7px 6px;font-size:14px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.sw input{width:auto;transform:scale(1.3)}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#0e3a2a;color:#d8ffe9;border:1px solid var(--ok);padding:11px 16px;border-radius:12px;z-index:20;max-width:92vw;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.toast.err{background:#3a0e14;color:#ffd8dc;border-color:var(--high)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐠 Suivi aquarium</h1>
+  <span id="conn" class="pill">…</span>
+</header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-tab="saisie"><span class="ic">✏️</span>Saisie</button>
+  <button data-tab="tableau"><span class="ic">📊</span>Tableau</button>
+  <button data-tab="analyse"><span class="ic">🔬</span>Analyse</button>
+  <button data-tab="historique"><span class="ic">📋</span>Historique</button>
+  <button data-tab="reglages"><span class="ic">⚙️</span>Réglages</button>
+</nav>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Suivi aquarium — page autonome pour Home Assistant
+   - Données stockées dans HA (frontend/set_user_data) + cache local
+   - Doses ReefDose lues depuis les entités HA (historique)
+   - Derniers tests poussés en capteurs sensor.aquarium_*
+   ===================================================================== */
+
+const STORE_KEY = 'aquarium_tracker_v1';
+const LS_DATA = 'aquarium_tracker_data';
+const LS_TOKEN = 'aquarium_tracker_token';
+const LS_URL = 'aquarium_tracker_url';
+
+const PARAMS = {
+  kh:   {label:'KH',          unit:'dKH',  dec:2, step:0.1,  min:7,    max:9,    target:8},
+  ca:   {label:'Calcium',     unit:'mg/L', dec:0, step:5,    min:400,  max:470,  target:430},
+  mg:   {label:'Magnésium',   unit:'mg/L', dec:0, step:10,   min:1300, max:1400, target:1350},
+  no3:  {label:'Nitrates',    unit:'mg/L', dec:1, step:0.5,  min:5,    max:10,   target:7},
+  po4:  {label:'Phosphates',  unit:'mg/L', dec:3, step:0.01, min:0.03, max:0.08, target:0.05},
+  sal:  {label:'Salinité',    unit:'ppt',  dec:1, step:0.1,  min:33,   max:35.5, target:34.5},
+  temp: {label:'Température', unit:'°C',   dec:1, step:0.1,  min:24.5, max:26.5, target:25.5},
+  ph:   {label:'pH',          unit:'',     dec:2, step:0.05, min:7.9,  max:8.4,  target:8.2},
+};
+const ORDER = ['kh','ca','mg','no3','po4','sal','temp','ph'];
+const ELEMENTS = ['kh','ca','mg'];           // paramètres dosés
+const TEST_EVERY = {kh:7, ca:14, mg:21, no3:14, po4:14, sal:30};
+
+// Effet de 1 ml de produit dans 100 L d'eau
+const DEFAULT_PRODUCTS = {
+  A:   {name:'Foundation A (Ca)', main:'ca', effects:{ca:2}},
+  B:   {name:'Foundation B (KH)', main:'kh', effects:{kh:0.1}},
+  C:   {name:'Foundation C (Mg)', main:'mg', effects:{mg:1}},
+  AFR: {name:'All For Reef',      main:'kh', effects:{kh:0.056, ca:0.4, mg:0.02}},
+};
+
+/* ---------- Historique importé du Google Sheet ----------
+   date|no3|mg|ca|kh|po4|A ml|B ml|C ml|AFR ml|sal|note            */
+const SEED = `
+15/12/2025|2.5|1200|330|5|0
+17/12/2025|2.5|1180|360|7|0
+18/12/2025|2|1410|435|7.5|0
+24/12/2025|5|1410|405|5.7|0
+28/12/2025|2.5|1440|415|6.7|0
+01/01/2026||||8.45
+03/01/2026||||7.15
+04/01/2026||||7.7
+05/01/2026||||7.7
+06/01/2026|2.5|1410|370|7.3|0
+07/01/2026||||8
+08/01/2026|||470|7.7
+11/01/2026|0|1440|440|7|0
+13/01/2026|0||440|7.15
+17/01/2026||||8.3
+19/01/2026|0|1440|410|9.9
+20/01/2026||||7.3
+21/01/2026||||7.3
+22/01/2026||||7.3
+23/01/2026||||7.7
+24/01/2026||||7.3
+25/01/2026||||7.7
+29/01/2026|0|1320|340|7.7|0|15||20
+01/02/2026||||||15||20
+02/02/2026||||||15
+03/02/2026||1500|395|8||15|26
+04/02/2026||||||15
+05/02/2026||1500|440|7.3|||||5||Ajout poissons + crevettes + euphyllias + test AFR d'où augmentation KH
+06/02/2026|||440|8.6
+07/02/2026||||8.3
+08/02/2026|||425|8|||||7
+09/02/2026|||430|8
+12/02/2026|||430|8
+16/02/2026||1440|430|8
+23/02/2026||1500|440|7.7
+02/03/2026|0|1380|440|8.9|0||||6||SI : 0.03
+11/03/2026|0|1410|440|8.3|0
+29/03/2026|0|1500|460|10.2|0||||5
+23/04/2026|0|1440|450|12.8|0||||0
+30/04/2026||1380|440|8.3|0||||0
+01/05/2026||||8.6|||||2
+04/05/2026||||8.6|||||2
+10/05/2026||||8
+15/05/2026||||7.7|||||3
+02/06/2026||1420|480|7.7
+06/06/2026|||||||||||250
+07/06/2026|0|1260|330|7|0
+09/06/2026|0|1260|375|6.7|0
+14/06/2026|0|1380|380|7.3|0
+17/06/2026||1500|450|6.1
+18/06/2026||1370|440|7.3
+19/06/2026||1470|430|6.7
+20/06/2026||1320|440|7
+23/06/2026||1260|430|8.3
+25/06/2026||1410|410|6.1
+28/06/2026||1260|440|6.7
+30/06/2026||1290|450|6.7
+03/07/2026||1290|430|7.7
+05/07/2026||1290|430|7
+08/07/2026||||6.4
+10/07/2026||||7.7
+11/07/2026||1260|410|8
+13/07/2026|0|1290|410|8.9|0
+14/07/2026||1380|440|7.3
+15/07/2026||||8.3
+16/07/2026||||7.3
+17/07/2026||1320|430|7.3
+19/07/2026||1320|440|8.3
+21/07/2026||1290|400|9.3
+24/07/2026||1350|420|8
+05/08/2026||1238|420|8
+08/08/2026||1280|410|8.3
+16/08/2026||1260|390|9.3
+20/08/2026|0|1350|440|8.9
+27/08/2026||1400|470|8.45
+03/09/2026||1350|490|8.3
+09/09/2026||1380|490|8
+17/09/2026|0|1380|470|8.6|0|||||33|Densité 1025 / 33
+06/10/2026||1470|520|8.6
+12/10/2026|0|1440|460|7.7|0|||||35|Date notée 12/11/2026 dans le tableau d'origine
+18/10/2026||1380|460|8|0.05
+26/10/2026|0|1320|450|8|0.01
+01/11/2026|0.6|||||0.01
+06/11/2026|7.2|1380|460|8.9|0.03
+14/11/2026|8.8||||0
+22/11/2026|||||0.04
+05/12/2026|3.6|1290|470|8.9|0.01
+`;
+
+function parseSeed(){
+  const out=[];
+  for(const line of SEED.trim().split('\n')){
+    const f=line.split('|');
+    const [d,m,y]=f[0].split('/');
+    const e={id:uid(), date:`${y}-${m}-${d}`, values:{}, adds:{}, note:''};
+    ['no3','mg','ca','kh','po4'].forEach((k,i)=>{ if(f[i+1]!==undefined && f[i+1]!=='') e.values[k]=+f[i+1]; });
+    ['A','B','C','AFR'].forEach((k,i)=>{ if(f[i+6]) e.adds[k]=+f[i+6]; });
+    if(f[10]) e.values.sal=+f[10];
+    if(f[11]) e.note=f[11];
+    if(Object.keys(e.values).length||Object.keys(e.adds).length||e.note) out.push(e);
+  }
+  // Nettoyage : un ajout AFR de 0 ml n'a pas de sens
+  out.forEach(e=>{ if(e.adds.AFR===0) delete e.adds.AFR; });
+  return out;
+}
+
+/* ---------- Utilitaires ---------- */
+function uid(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4); }
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function isoLocal(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function todayISO(){ return isoLocal(new Date()); }
+function dnum(iso){ const [y,m,d]=iso.split('-').map(Number); return Date.UTC(y,m-1,d)/864e5; }
+function isoFromDnum(n){ const d=new Date(n*864e5); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
+function frDate(iso,short){ const [y,m,d]=iso.split('-'); return short?`${d}/${m}`:`${d}/${m}/${y}`; }
+function ago(iso){ const n=dnum(todayISO())-dnum(iso); return n<=0?"aujourd'hui":n===1?'hier':`il y a ${n} j`; }
+function fmt(v,dec=2){ if(v==null||isNaN(v)) return '–'; return new Intl.NumberFormat('fr-FR',{maximumFractionDigits:dec}).format(v); }
+function fmtP(k,v){ return fmt(v,PARAMS[k].dec); }
+function sgn(v,dec){ return (v>0?'+':'')+fmt(v,dec); }
+function parseNum(s){ if(s==null) return null; s=String(s).trim().replace(',','.'); if(s==='') return null; const v=parseFloat(s); return isNaN(v)?null:v; }
+function normSal(v){ // accepte 1.025, 1025 ou 33 ppt
+  if(v==null) return v;
+  if(v>1 && v<1.1) return Math.round((v-1)*1326*10)/10;
+  if(v>1000 && v<1100) return Math.round((v/1000-1)*1326*10)/10;
+  return v;
+}
+function linreg(pts){
+  const n=pts.length; if(n<2) return null;
+  let sx=0,sy=0,sxx=0,sxy=0; for(const p of pts){ sx+=p.x; sy+=p.y; sxx+=p.x*p.x; sxy+=p.x*p.y; }
+  const den=n*sxx-sx*sx; if(den===0) return null;
+  const slope=(n*sxy-sx*sy)/den, intercept=(sy-slope*sx)/n;
+  let ss=0; for(const p of pts){ const r=p.y-(slope*p.x+intercept); ss+=r*r; }
+  return {slope, intercept, sd: n>2?Math.sqrt(ss/(n-2)):0, at:x=>slope*x+intercept};
+}
+
+/* ---------- État ---------- */
+const S = {
+  data:null, conn:null, connMode:'offline', connErr:'', entities:[], states:{},
+  tab:'saisie', formDate:todayISO(), form:null, chartParam:'kh', chartRange:90, chartSel:null, toastT:null,
+};
+
+function defaultSettings(){
+  const params={}; ORDER.forEach(k=>{ const p=PARAMS[k]; params[k]={min:p.min,max:p.max,target:p.target,enabled:true}; });
+  return {
+    volume:null, params, products:clone(DEFAULT_PRODUCTS),
+    heads:[{entity:'',product:'A',mode:'consigne'},{entity:'',product:'B',mode:'consigne'},{entity:'',product:'C',mode:'consigne'},{entity:'',product:'',mode:'consigne'}],
+    windowDays:30, correctionDays:7, maxPerDay:{kh:1,ca:20,mg:100}, pushSensors:true,
+  };
+}
+function newData(){ return {version:1, updatedAt:0, settings:defaultSettings(), entries:parseSeed(), doseLog:{}}; }
+function fixData(d){
+  const def=defaultSettings();
+  d.settings=Object.assign(def,d.settings||{});
+  d.settings.params=Object.assign(def.params,d.settings.params||{});
+  ORDER.forEach(k=>{ d.settings.params[k]=Object.assign(defaultSettings().params[k], d.settings.params[k]); });
+  d.settings.products=Object.assign(clone(DEFAULT_PRODUCTS), d.settings.products||{});
+  d.settings.maxPerDay=Object.assign({kh:1,ca:20,mg:100}, d.settings.maxPerDay||{});
+  d.entries=d.entries||[]; d.doseLog=d.doseLog||{};
+  return d;
+}
+const set=()=>S.data.settings;
+const pr=k=>({...PARAMS[k], ...set().params[k]});
+function status(k,v){ if(v==null) return ''; const p=pr(k); return v<p.min?'low':v>p.max?'high':'ok'; }
+function sortedEntries(){ return [...S.data.entries].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0); }
+function enabledParams(){ return ORDER.filter(k=>set().params[k].enabled); }
+
+/* ---------- Connexion Home Assistant ---------- */
+function parentHass(){
+  try{ const el=window.parent!==window && window.parent.document.querySelector('home-assistant'); return el&&el.hass&&el.hass.connection?el.hass:null; }catch(e){ return null; }
+}
+class MiniWS{
+  constructor(base,token){ this.base=base.replace(/\/$/,''); this.token=token; this.id=1; this.pend={}; }
+  open(){ return new Promise((res,rej)=>{
+    const ws=new WebSocket(this.base.replace(/^http/,'ws')+'/api/websocket'); this.ws=ws;
+    const to=setTimeout(()=>rej(new Error('Délai dépassé')),10000);
+    ws.onmessage=ev=>{ const m=JSON.parse(ev.data);
+      if(m.type==='auth_required') ws.send(JSON.stringify({type:'auth',access_token:this.token}));
+      else if(m.type==='auth_ok'){ clearTimeout(to); res(this); }
+      else if(m.type==='auth_invalid'){ clearTimeout(to); rej(new Error('Token invalide')); }
+      else if(m.type==='result'&&this.pend[m.id]){ const p=this.pend[m.id]; delete this.pend[m.id]; m.success?p.res(m.result):p.rej(new Error(m.error&&m.error.message||'Erreur')); }
+    };
+    ws.onerror=()=>{ clearTimeout(to); rej(new Error('Connexion impossible')); };
+    ws.onclose=()=>{ if(S.conn===this){ S.conn=null; S.connMode='offline'; S.connErr='Connexion perdue'; renderConn(); } };
+  }); }
+  callWS(msg){ return new Promise((res,rej)=>{ const id=this.id++; this.pend[id]={res,rej}; this.ws.send(JSON.stringify({...msg,id})); }); }
+  async callApi(method,path,body){
+    const r=await fetch(`${this.base}/api/${path}`,{method,headers:{Authorization:`Bearer ${this.token}`,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+    if(!r.ok) throw new Error('HTTP '+r.status); return r.json().catch(()=>null);
+  }
+}
+async function connect(){
+  S.connErr='';
+  const h=parentHass();
+  if(h){
+    S.conn={ callWS:m=>(parentHass()||h).callWS(m), callApi:(m,p,b)=>(parentHass()||h).callApi(m,p,b) };
+    S.connMode='ha'; return;
+  }
+  const token=localStorage.getItem(LS_TOKEN);
+  if(token){
+    try{ const base=localStorage.getItem(LS_URL)||location.origin; S.conn=await new MiniWS(base,token).open(); S.connMode='token'; return; }
+    catch(e){ S.connErr=e.message; }
+  }
+  S.conn=null; S.connMode='offline';
+}
+function renderConn(){
+  const el=document.getElementById('conn');
+  if(S.connMode==='offline'){ el.className='pill off'; el.textContent='Hors ligne'; }
+  else { el.className='pill on'; el.textContent='Home Assistant'; }
+}
+async function loadStates(){
+  if(!S.conn) return;
+  try{
+    const st=await S.conn.callWS({type:'get_states'});
+    S.states={}; st.forEach(s=>S.states[s.entity_id]=s);
+    S.entities=st.filter(s=>/^(sensor|number)\./.test(s.entity_id)).map(s=>s.entity_id)
+      .sort((a,b)=>(/dose/i.test(b)-/dose/i.test(a))||a.localeCompare(b));
+  }catch(e){ console.warn('get_states',e); }
+}
+
+/* ---------- Stockage ---------- */
+async function loadData(){
+  let local=null, remote=null;
+  try{ local=JSON.parse(localStorage.getItem(LS_DATA)||'null'); }catch(e){}
+  if(S.conn){ try{ const r=await S.conn.callWS({type:'frontend/get_user_data',key:STORE_KEY}); remote=r&&r.value; }catch(e){ console.warn('get_user_data',e); } }
+  let d = (remote&&local) ? ((local.updatedAt||0)>(remote.updatedAt||0)?local:remote) : (remote||local);
+  const pushUp = !!(S.conn && d && d===local && (!remote || local.updatedAt>remote.updatedAt));
+  S.data=fixData(d||newData());
+  if(!d || pushUp) await saveData(true);
+}
+let saveTimer=null;
+async function saveData(now){
+  S.data.updatedAt=Date.now();
+  localStorage.setItem(LS_DATA,JSON.stringify(S.data));
+  if(!S.conn) return;
+  const go=async()=>{ try{ await S.conn.callWS({type:'frontend/set_user_data',key:STORE_KEY,value:S.data}); }catch(e){ toast('Sauvegarde HA échouée : '+e.message,true); } };
+  clearTimeout(saveTimer);
+  if(now) await go(); else saveTimer=setTimeout(go,600);
+}
+
+/* ---------- ReefDose ---------- */
+function headState(h){ const s=h.entity&&S.states[h.entity]; const v=s?parseFloat(s.state):NaN; return isNaN(v)?null:v; }
+async function syncDoses(){
+  const heads=set().heads.filter(h=>h.entity&&h.product);
+  if(!S.conn||!heads.length) return;
+  const days=Math.max(set().windowDays+5,15);
+  const startD=new Date(); startD.setHours(0,0,0,0); startD.setDate(startD.getDate()-days);
+  let hist={};
+  try{
+    hist=await S.conn.callWS({type:'history/history_during_period',start_time:startD.toISOString(),
+      entity_ids:heads.map(h=>h.entity),minimal_response:true,no_attributes:true,significant_changes_only:false})||{};
+  }catch(e){ console.warn('history',e); }
+  const today=todayISO(), d0=dnum(isoLocal(startD)), d1=dnum(today);
+  const log={}; // date -> {produit: ml}
+  for(const h of heads){
+    const arr=(hist[h.entity]||[]).map(it=>({t:(it.lu??it.lc??0)*1000, v:parseFloat(it.s)})).filter(x=>!isNaN(x.v)).sort((a,b)=>a.t-b.t);
+    const cur=headState(h);
+    const perDay={};
+    if(h.mode==='cumul'){
+      arr.forEach(x=>{ const d=isoLocal(new Date(x.t)); perDay[d]=Math.max(perDay[d]??0,x.v); });
+      if(cur!=null) perDay[today]=Math.max(perDay[today]??0,cur);
+    } else {
+      let i=0, last=null;
+      for(let dn=d0; dn<=d1; dn++){
+        const endT=new Date(isoFromDnum(dn)+'T23:59:59').getTime();
+        let mx=last;
+        while(i<arr.length && arr[i].t<=endT){ last=arr[i].v; mx=Math.max(mx??-Infinity,last); i++; }
+        if(dn===d1 && cur!=null){ last=cur; mx=Math.max(mx??-Infinity,cur); }
+        if(mx!=null && isFinite(mx)) perDay[isoFromDnum(dn)]=mx;
+      }
+    }
+    for(const [d,v] of Object.entries(perDay)){ (log[d]=log[d]||{}); log[d][h.product]=(log[d][h.product]||0)+v; }
+  }
+  for(const [d,v] of Object.entries(log)) S.data.doseLog[d]=v;
+  await saveData();
+}
+function effPerMl(prod,k){ // effet de 1 ml dans le bac
+  const P=set().products[prod]; const V=set().volume;
+  if(!P||!V) return 0; return (P.effects[k]||0)*100/V;
+}
+
+/* ---------- Capteurs HA ---------- */
+async function pushSensors(){
+  if(!S.conn||!set().pushSensors) return;
+  const A=analyze();
+  try{
+    for(const k of enabledParams()){
+      const a=A.p[k]; if(!a.last) continue; const p=pr(k);
+      const attrs={friendly_name:`Aquarium ${p.label}`, icon:'mdi:test-tube', state_class:'measurement', date_test:a.last.date, statut:{ok:'OK',low:'Bas',high:'Haut'}[a.status], min:p.min, max:p.max, cible:p.target};
+      if(p.unit) attrs.unit_of_measurement=p.unit;
+      if(a.reg) attrs.tendance_par_jour=+a.reg.slope.toFixed(4);
+      await S.conn.callApi('POST',`states/sensor.aquarium_${k}`,{state:String(a.last.v),attributes:attrs});
+    }
+    const last=sortedEntries().filter(e=>Object.keys(e.values).length).pop();
+    if(last) await S.conn.callApi('POST','states/sensor.aquarium_dernier_test',{state:last.date,attributes:{friendly_name:'Aquarium dernier test',device_class:'date',icon:'mdi:calendar-check',alertes:A.alerts.filter(a=>a.level!=='ok'&&a.level!=='info').length}});
+  }catch(e){ console.warn('push sensors',e); }
+}
+
+/* ---------- Analyse ---------- */
+function analyze(){
+  const s=set(), E=sortedEntries(), today=dnum(todayISO()), V=s.volume;
+  const res={p:{}, alerts:[]};
+  for(const k of ORDER){
+    const pts=E.filter(e=>e.values[k]!=null).map(e=>({x:dnum(e.date),y:e.values[k],date:e.date}));
+    const last=pts.length?{v:pts[pts.length-1].y,date:pts[pts.length-1].date}:null;
+    const prev=pts.length>1?pts[pts.length-2].y:null;
+    let win=pts.filter(p=>p.x>=today-s.windowDays);
+    if(win.length<3) win=pts.filter(p=>p.x>=today-90).slice(-4); // tests espacés : on élargit
+    const reg=win.length>=3 && (win[win.length-1].x-win[0].x)>=5 ? linreg(win) : null;
+    const winDays=win.length?today-win[0].x:0;
+    res.p[k]={pts,last,prev,win,winDays,reg,status:last?status(k,last.v):''};
+  }
+  // Consommation et dosage
+  res.cons={};
+  for(const k of ELEMENTS){
+    const a=res.p[k]; const c={k}; res.cons[k]=c;
+    if(!a.reg){ c.err=`Pas assez de tests récents (3 minimum sur au moins 5 jours, dans les 90 derniers jours).`; continue; }
+    const t0=a.win[0].x, t1=a.win[a.win.length-1].x, span=t1-t0;
+    c.span=span; c.slope=a.reg.slope; c.n=a.win.length; c.sd=a.reg.sd;
+    if(!V){ c.err='Renseigne le volume du bac dans Réglages pour calculer la consommation.'; continue; }
+    // Doses ReefDose sur la période
+    let sum=0, nd=0;
+    for(let d=t0; d<t1; d++){ const dl=S.data.doseLog[isoFromDnum(d)]; if(dl){ nd++; for(const [prod,ml] of Object.entries(dl)) sum+=ml*effPerMl(prod,k); } }
+    c.doseDays=nd; c.doseEff=nd?sum/nd:null;
+    // Ajouts manuels sur la période
+    let man=0; E.forEach(e=>{ const x=dnum(e.date); if(x>=t0&&x<t1) for(const [prod,ml] of Object.entries(e.adds||{})) man+=ml*effPerMl(prod,k); });
+    c.manualEff=man/span;
+    c.cons=(c.doseEff??0)+c.manualEff-c.slope;
+    // Dose actuelle (état HA)
+    let curTotal=0, curMain=0, mainHead=null, haveCur=false;
+    s.heads.forEach((h,i)=>{ if(!h.product) return; const v=headState(h); if(v==null) return; haveCur=true;
+      const e=v*effPerMl(h.product,k); curTotal+=e;
+      if(s.products[h.product]?.main===k && !mainHead){ mainHead={...h,i,ml:v}; curMain=e; } });
+    if(!mainHead){ const hi=s.heads.findIndex(h=>s.products[h.product]?.main===k); if(hi>=0) mainHead={...s.heads[hi],i:hi,ml:null}; }
+    c.curEff=haveCur?curTotal:null; c.mainHead=mainHead;
+    if(mainHead){
+      const per=effPerMl(mainHead.product,k);
+      const p=pr(k); const lastV=a.last.v;
+      let corr=(p.target-lastV)/s.correctionDays;
+      const mx=s.maxPerDay[k]||Infinity; corr=Math.max(-mx/2,Math.min(mx/2,corr));
+      const others=(haveCur?curTotal-curMain:0);
+      c.suggestMl=per>0?Math.max(0,(c.cons+corr-others)/per):null;
+      c.stableMl=per>0?Math.max(0,(c.cons-others)/per):null;
+    }
+  }
+  // Alertes
+  const A=res.alerts, P=res.p;
+  for(const k of enabledParams()){
+    const a=P[k]; if(!a.last) continue; const p=pr(k);
+    if(a.status==='low') A.push({level:'low',k,text:`${p.label} bas : ${fmtP(k,a.last.v)} ${p.unit} (min ${fmtP(k,p.min)}) — ${frDate(a.last.date,1)}`});
+    if(a.status==='high') A.push({level:'high',k,text:`${p.label} haut : ${fmtP(k,a.last.v)} ${p.unit} (max ${fmtP(k,p.max)}) — ${frDate(a.last.date,1)}`});
+    const age=today-dnum(a.last.date);
+    if(TEST_EVERY[k] && age>TEST_EVERY[k]) A.push({level:'warn',k,text:`${p.label} pas testé depuis ${age} jours`});
+  }
+  if(P.no3.last && P.no3.last.v===0) A.push({level:'warn',k:'no3',text:'Nitrates à 0 : risque de carence (coraux pâles, cyanos, dinos). Vise 2 à 10 mg/L : nourris un peu plus ou réduis l\'export.'});
+  if(P.po4.last && P.po4.last.v===0) A.push({level:'warn',k:'po4',text:'Phosphates à 0 : risque de carence. Vise 0,03 à 0,08 mg/L (moins d\'anti-phosphate ou plus de nourriture).'});
+  if(P.no3.last&&P.po4.last&&P.no3.last.v>0&&P.po4.last.v>0&&Math.abs(dnum(P.no3.last.date)-dnum(P.po4.last.date))<=3){
+    const r=P.no3.last.v/P.po4.last.v;
+    if(r<40) A.push({level:'warn',text:`Ratio NO3/PO4 = ${fmt(r,0)} : phosphates élevés par rapport aux nitrates (idéal ≈ 100).`});
+    else if(r>250) A.push({level:'warn',text:`Ratio NO3/PO4 = ${fmt(r,0)} : phosphates faibles par rapport aux nitrates (idéal ≈ 100).`});
+  }
+  const khr=P.kh.pts.filter(p=>p.x>=today-14);
+  if(khr.length>=3){ const ys=khr.map(p=>p.y), sw=Math.max(...ys)-Math.min(...ys);
+    if(sw>1.5) A.push({level:'warn',k:'kh',text:`KH instable : écart de ${fmt(sw,1)} dKH sur 14 jours. Garde une variation inférieure à 1 dKH/jour.`}); }
+  if(res.cons.kh?.cons!=null && res.cons.ca?.cons!=null && res.cons.kh.cons>0.05){
+    const ratio=res.cons.ca.cons/(res.cons.kh.cons*7.15);
+    if(ratio>1.8||ratio<0.55) A.push({level:'info',text:`Consommations Ca/KH déséquilibrées (Ca ${fmt(res.cons.ca.cons,1)} mg/L/j contre KH ${fmt(res.cons.kh.cons,2)} dKH/j, théorie 1 dKH ↔ 7 mg/L Ca). Vérifie tes tests ou tes doses.`});
+  }
+  if(P.kh.reg && P.kh.reg.sd>0.6) A.push({level:'info',k:'kh',text:`Mesures de KH très dispersées (±${fmt(P.kh.reg.sd,1)} dKH). Une partie peut venir du test lui-même : refais le test en cas de valeur surprenante.`});
+  if(!A.some(a=>a.level!=='info')) A.unshift({level:'ok',text:'Tous les derniers tests sont dans les plages.'});
+  const ord={high:0,low:1,warn:2,info:3,ok:4}; A.sort((a,b)=>ord[a.level]-ord[b.level]);
+  return res;
+}
+
+/* ---------- Graphiques SVG ---------- */
+function chartSVG(k, days, opts={}){
+  const p=pr(k), A=opts.A||analyze(), a=A.p[k], today=dnum(todayISO());
+  const pts=a.pts.filter(x=>!days||x.x>=today-days);
+  const W=opts.w||340, H=opts.h||190, mini=!!opts.mini;
+  const L=mini?2:34, R=mini?2:8, T=mini?4:10, B=mini?4:22;
+  if(!pts.length) return mini?'':`<div class="empty">Aucune mesure sur la période</div>`;
+  const x0=days?today-days:pts[0].x, x1=Math.max(today,pts[pts.length-1].x);
+  let lo=Math.min(p.min,...pts.map(q=>q.y)), hi=Math.max(p.max,...pts.map(q=>q.y));
+  const padv=(hi-lo)*0.08||1; lo-=padv; hi+=padv;
+  const X=x=>L+(x-x0)/Math.max(1,x1-x0)*(W-L-R), Y=y=>T+(hi-y)/(hi-lo)*(H-T-B);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" ${mini?'height="46"':''} preserveAspectRatio="${mini?'none':'xMidYMid meet'}">`;
+  s+=`<rect x="${L}" y="${Y(p.max)}" width="${W-L-R}" height="${Math.max(0,Y(p.min)-Y(p.max))}" fill="rgba(60,207,142,.12)"/>`;
+  if(!mini){
+    s+=`<line x1="${L}" x2="${W-R}" y1="${Y(p.target)}" y2="${Y(p.target)}" stroke="rgba(60,207,142,.5)" stroke-dasharray="4 4"/>`;
+    for(const v of [p.min,p.max]) s+=`<text x="${L-4}" y="${Y(v)+3}" text-anchor="end">${fmtP(k,v)}</text>`;
+    // axe des dates : 4 étiquettes
+    for(let i=0;i<=3;i++){ const x=x0+(x1-x0)*i/3; s+=`<text x="${X(x)}" y="${H-6}" text-anchor="${i===0?'start':i===3?'end':'middle'}">${frDate(isoFromDnum(Math.round(x)),1)}</text>`; }
+  }
+  s+=`<polyline fill="none" stroke="${mini?'#3ec7e0':'rgba(62,199,224,.55)'}" stroke-width="${mini?1.5:1.5}" points="${pts.map(q=>`${X(q.x).toFixed(1)},${Y(q.y).toFixed(1)}`).join(' ')}"/>`;
+  if(!mini && a.reg && opts.trend!==false){
+    const xa=Math.max(x0,a.win[0].x), xb=today;
+    s+=`<line x1="${X(xa)}" y1="${Y(a.reg.at(xa))}" x2="${X(xb)}" y2="${Y(a.reg.at(xb))}" stroke="#ffb547" stroke-width="2" stroke-dasharray="6 3"/>`;
+  }
+  if(!mini){
+    const col={ok:'#3ccf8e',low:'#5aa8ff',high:'#ff6b6b'};
+    pts.forEach(q=>{ s+=`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="${S.chartSel===q.date?6:4}" fill="${col[status(k,q.y)]}" stroke="#0b1d2e" stroke-width="1.5" data-act="pt" data-date="${q.date}"/>`; });
+  }
+  return s+'</svg>';
+}
+
+/* ---------- Vues ---------- */
+const VIEWS={};
+
+VIEWS.saisie=()=>{
+  const s=set(), date=S.formDate, A=analyze();
+  const ex=S.data.entries.find(e=>e.date===date);
+  if(!S.form || S.form.date!==date){
+    S.form={date, id:ex?.id||null, values:{}, adds:{}, note:ex?.note||''};
+    if(ex){ for(const [k,v] of Object.entries(ex.values)) S.form.values[k]=String(v).replace('.',','); for(const [k,v] of Object.entries(ex.adds||{})) S.form.adds[k]=String(v).replace('.',','); }
+  }
+  const F=S.form;
+  let h=`<div class="datebar"><input type="date" id="fdate" value="${date}" max="${todayISO()}"><button class="btn sm" data-act="today">Aujourd'hui</button></div>`;
+  if(F.id) h+=`<div class="editing"><span>✏️ Modification du test du ${frDate(date)}</span><button class="btn sm dan" data-act="del" data-id="${F.id}">Supprimer</button></div>`;
+  for(const k of enabledParams()){
+    const p=pr(k), a=A.p[k], v=parseNum(F.values[k]), st=v!=null?status(k,k==='sal'?normSal(v):v):'';
+    const lastTxt=a.last?`Dernier : <b>${fmtP(k,a.last.v)}</b> · ${ago(a.last.date)}`:'Jamais testé';
+    let delta='';
+    if(v!=null&&a.last&&a.last.date!==date){ const vv=k==='sal'?normSal(v):v; delta=`Δ ${sgn(vv-a.last.v,p.dec)}`; }
+    h+=`<div class="pin ${st}" data-k="${k}">
+      <div><div class="name">${p.label} <span class="mut small">${p.unit}</span></div><div class="rng">Plage ${fmtP(k,p.min)} – ${fmtP(k,p.max)} · cible ${fmtP(k,p.target)}</div></div>
+      <div class="step"><button data-act="dec" data-k="${k}">−</button><input inputmode="decimal" enterkeyhint="next" data-in="${k}" value="${esc(F.values[k]??'')}" placeholder="${a.last?fmtP(k,a.last.v):'–'}"><button data-act="inc" data-k="${k}">+</button></div>
+      <div class="last"><span>${lastTxt}</span><span class="dl">${delta}${k==='sal'&&v!=null&&normSal(v)!==v?` → ${fmt(normSal(v),1)} ppt`:''}</span></div>
+    </div>`;
+  }
+  h+=`<h2>Ajouts manuels (ml)</h2><div class="card"><div class="adds">`;
+  for(const [pk,P] of Object.entries(s.products)) h+=`<div class="a"><span>${esc(P.name)}</span><input inputmode="decimal" data-add="${pk}" value="${esc(F.adds[pk]??'')}" placeholder="0"></div>`;
+  h+=`</div><label class="f">Note (maintenance, changement d'eau, ajout d'animaux…)</label><textarea id="fnote" rows="2">${esc(F.note)}</textarea></div>`;
+  h+=`<div class="savebar"><button class="btn pri" data-act="save">💾 Enregistrer${F.id?' les modifications':''}</button></div>`;
+  return h;
+};
+
+VIEWS.tableau=()=>{
+  const A=analyze(), s=set();
+  let h=`<h2>Derniers tests</h2><div class="grid">`;
+  for(const k of enabledParams()){
+    const p=pr(k), a=A.p[k];
+    let tr='';
+    if(a.reg){ const sl=a.reg.slope*7; const th=(p.max-p.min)*0.05;
+      tr=Math.abs(sl)<th?'→ stable':(sl>0?'↗ ':'↘ ')+sgn(sl,p.dec)+'/sem'; }
+    else if(a.prev!=null&&a.last) tr=(a.last.v>a.prev?'↗ ':a.last.v<a.prev?'↘ ':'→ ')+sgn(a.last.v-a.prev,p.dec);
+    h+=`<div class="tile ${a.status}" data-act="goanal" data-k="${k}">
+      <div class="mut small">${p.label}</div>
+      <div class="v c-${a.status||'x'}">${a.last?fmtP(k,a.last.v):'–'} <span class="u">${p.unit}</span></div>
+      <div class="meta"><span>${a.last?ago(a.last.date):'jamais'}</span><span>${tr}</span></div>
+      ${chartSVG(k,60,{mini:true,A,w:160,h:46})}
+    </div>`;
+  }
+  h+=`</div><h2>Points d'attention</h2>`;
+  A.alerts.forEach(a=>{ h+=`<div class="alert ${a.level}"><span class="dot"></span><span>${esc(a.text)}</span></div>`; });
+  h+=`<h2>ReefDose</h2><div class="card">`;
+  const hs=s.heads.filter(x=>x.product);
+  if(!hs.length) h+=`<div class="mut">Aucune tête configurée.</div>`;
+  hs.forEach((hd,i)=>{ const v=headState(hd); const P=s.products[hd.product];
+    h+=`<div class="head"><span>Tête ${s.heads.indexOf(hd)+1} · ${esc(P?.name||'?')}</span><b>${v!=null?fmt(v,1)+' ml/j':hd.entity?'<span class="mut">indispo.</span>':'<span class="mut">non lié</span>'}</b></div>`; });
+  if(S.connMode==='offline') h+=`<div class="hint">Hors ligne : ouvre la page depuis Home Assistant pour lire les doses.</div>`;
+  h+=`</div>`;
+  return h;
+};
+
+VIEWS.analyse=()=>{
+  const A=analyze(), s=set(), k=S.chartParam, p=pr(k), a=A.p[k];
+  let h=`<div class="chips">${enabledParams().map(x=>`<span class="chip ${x===k?'act':''}" data-act="cp" data-k="${x}">${PARAMS[x].label}</span>`).join('')}</div>`;
+  h+=`<div class="chips">${[[30,'30 j'],[90,'3 mois'],[180,'6 mois'],[365,'1 an'],[0,'Tout']].map(([d,l])=>`<span class="chip ${d===S.chartRange?'act':''}" data-act="cr" data-d="${d}">${l}</span>`).join('')}</div>`;
+  h+=`<div class="card">${chartSVG(k,S.chartRange,{A})}`;
+  if(S.chartSel){ const e=S.data.entries.find(e=>e.date===S.chartSel); if(e&&e.values[k]!=null) h+=`<div class="small" style="margin-top:6px">${frDate(e.date)} : <b>${fmtP(k,e.values[k])} ${p.unit}</b>${e.note?` · <span class="mut">${esc(e.note)}</span>`:''} <button class="btn sm" data-act="edit" data-date="${e.date}">Modifier</button></div>`; }
+  h+=`<div class="hint">Zone verte = plage cible · pointillés orange = tendance sur ${a.winDays} j</div></div>`;
+  // Statistiques
+  const win=a.win.map(q=>q.y);
+  h+=`<div class="card"><div class="kv">`;
+  h+=`<span>Dernier test</span><b class="c-${a.status}">${a.last?`${fmtP(k,a.last.v)} ${p.unit} (${frDate(a.last.date,1)})`:'–'}</b>`;
+  if(win.length){ const avg=win.reduce((x,y)=>x+y,0)/win.length;
+    h+=`<span>Moyenne ${a.winDays} j (${win.length} tests)</span><b>${fmtP(k,avg)}</b><span>Min / max ${a.winDays} j</span><b>${fmtP(k,Math.min(...win))} / ${fmtP(k,Math.max(...win))}</b>`; }
+  if(a.reg) h+=`<span>Tendance</span><b>${sgn(a.reg.slope*7,p.dec+1)} ${p.unit}/sem</b><span>Dispersion des mesures</span><b>±${fmtP(k,a.reg.sd)}</b>`;
+  const inr=a.pts.filter(q=>status(k,q.y)==='ok').length; if(a.pts.length) h+=`<span>Tests dans la plage (historique)</span><b>${Math.round(inr/a.pts.length*100)} %</b>`;
+  h+=`</div></div>`;
+  if(ELEMENTS.includes(k)) h+=consBlock(k,A);
+  const al=A.alerts.filter(x=>x.k===k);
+  al.forEach(x=>h+=`<div class="alert ${x.level}"><span class="dot"></span><span>${esc(x.text)}</span></div>`);
+  if(k==='no3'||k==='po4') h+=nutrientBlock(k,A);
+  return h;
+};
+
+function consBlock(k,A){
+  const s=set(), p=pr(k), c=A.cons[k], a=A.p[k];
+  let h=`<h2>Consommation et dosage</h2><div class="card">`;
+  if(c.err){ h+=`<div class="mut">${c.err}</div>`; }
+  else{
+    h+=`<div class="kv">`;
+    h+=`<span>Période analysée</span><b>${c.n} tests sur ${c.span} j</b>`;
+    h+=`<span>Évolution mesurée</span><b>${sgn(c.slope,p.dec+1)} ${p.unit}/j</b>`;
+    h+=`<span>Apport ReefDose moyen</span><b>${c.doseEff!=null?`${sgn(c.doseEff,p.dec+1)} ${p.unit}/j <span class="mut small">(${c.doseDays} j)</span>`:'<span class="mut">pas de données</span>'}</b>`;
+    if(c.manualEff) h+=`<span>Ajouts manuels</span><b>${sgn(c.manualEff,p.dec+1)} ${p.unit}/j</b>`;
+    h+=`<span>Consommation estimée</span><b class="c-warn">${fmt(c.cons,p.dec+1)} ${p.unit}/j</b>`;
+    h+=`</div>`;
+    if(c.doseEff==null) h+=`<div class="hint">Sans historique de doses, la consommation est sous-estimée (= baisse mesurée seule). Lie les têtes ReefDose dans Réglages.</div>`;
+    if(c.mainHead){
+      const P=s.products[c.mainHead.product];
+      const cur=c.mainHead.ml;
+      const diff=cur!=null&&c.suggestMl!=null?c.suggestMl-cur:null;
+      h+=`<div class="reco ${diff!=null&&Math.abs(diff)>Math.max(1,cur*0.15)?'w':''}">
+        <b>${esc(P.name)}</b> (tête ${c.mainHead.i+1})<br>
+        Dose actuelle : <b>${cur!=null?fmt(cur,1)+' ml/j':'?'}</b><br>
+        Pour stabiliser : <b>${fmt(c.stableMl,1)} ml/j</b><br>
+        Pour revenir à ${fmtP(k,p.target)} en ${s.correctionDays} j : <b>${fmt(c.suggestMl,1)} ml/j</b>${diff!=null?` (${sgn(diff,1)} ml)`:''}
+      </div>`;
+    }
+    if(c.n<5||c.sd>(p.max-p.min)/4) h+=`<div class="hint">⚠️ Estimation peu fiable : ${c.n} tests, mesures dispersées. Change la dose par petits pas (10 à 20 %) et refais un test 3 à 5 jours plus tard.</div>`;
+  }
+  // Correction ponctuelle
+  if(a.last){
+    const V=s.volume, main=s.heads.find(x=>s.products[x.product]?.main===k)?.product || Object.keys(s.products).find(x=>s.products[x].main===k);
+    const P=s.products[main];
+    if(a.last.v<p.min && V && P){
+      const delta=p.target-a.last.v, per=effPerMl(main,k), mx=s.maxPerDay[k];
+      const ml=delta/per, days=Math.max(1,Math.ceil(delta/mx));
+      h+=`<div class="reco w"><b>Correction ponctuelle</b><br>Pour remonter de ${fmtP(k,a.last.v)} à ${fmtP(k,p.target)} ${p.unit} : <b>${fmt(ml,0)} ml</b> de ${esc(P.name)}${days>1?`, en ${days} jours (≈ ${fmt(ml/days,0)} ml/j, maximum ${fmt(mx,2)} ${p.unit}/j)`:''}, en plus de la dose habituelle.</div>`;
+    } else if(a.last.v>p.max){
+      const days=c.cons>0?Math.ceil((a.last.v-p.target)/c.cons):null;
+      h+=`<div class="reco w"><b>Au-dessus de la plage</b><br>Ne fais pas d'ajout manuel. Baisse la dose de ${P?esc(P.name):'ce produit'}${days?` : à consommation constante, retour à la cible en ≈ ${days} jours sans dosage`:''}.</div>`;
+    } else if(a.last.v<p.min && !V){
+      h+=`<div class="hint">Renseigne le volume du bac pour calculer une correction.</div>`;
+    }
+  }
+  return h+`</div>`;
+}
+function nutrientBlock(k,A){
+  const a=A.p[k]; if(!a.last) return '';
+  const zeros=a.pts.filter(q=>q.x>=dnum(todayISO())-90&&q.y===0).length, n=a.pts.filter(q=>q.x>=dnum(todayISO())-90).length;
+  let t='';
+  if(n&&zeros/n>0.5) t=`${zeros} des ${n} tests des 3 derniers mois sont à 0. Une carence durable en ${k==='no3'?'nitrates':'phosphates'} gêne la croissance et la couleur des coraux.`;
+  else if(a.status==='high') t=`Trop haut : augmente l'export (changements d'eau, écumeur, ${k==='po4'?'anti-phosphate (GFO ou lanthane)':'réacteur à carbone ou refugium'}) et réduis la nourriture.`;
+  else if(a.status==='low') t=`Un peu bas : nourris un peu plus ou réduis l'export. ${k==='no3'?'Un dosage de nitrate (NaNO3/KNO3) est possible.':'Un dosage de phosphate (Na3PO4) est possible.'}`;
+  else t='Dans la plage. Continue comme ça.';
+  return `<div class="card small">${t}</div>`;
+}
+
+VIEWS.historique=()=>{
+  const E=sortedEntries().reverse(), cols=enabledParams().filter(k=>!['temp','ph'].includes(k)||E.some(e=>e.values[k]!=null));
+  let h=`<div class="row" style="margin-bottom:10px;gap:6px;flex-wrap:wrap"><span class="grow mut small">${E.length} entrées · touche une ligne pour la modifier</span>
+    <button class="btn sm" data-act="csv">Export CSV</button><button class="btn sm" data-act="json">Sauvegarde</button></div>`;
+  if(!E.length) return h+`<div class="empty">Aucune entrée</div>`;
+  h+=`<div class="tblw"><table class="tbl"><thead><tr><th>Date</th>${cols.map(k=>`<th>${k==='no3'?'NO3':k==='po4'?'PO4':k==='sal'?'Sal':PARAMS[k].label.slice(0,4)==='Magn'?'Mg':k==='ca'?'Ca':PARAMS[k].label}</th>`).join('')}<th>Ajouts</th><th style="text-align:left">Note</th></tr></thead><tbody>`;
+  for(const e of E){
+    const adds=Object.entries(e.adds||{}).map(([p,v])=>`${p} ${fmt(v,1)}`).join(', ');
+    h+=`<tr data-act="edit" data-date="${e.date}"><td>${frDate(e.date)}</td>${cols.map(k=>`<td class="${status(k,e.values[k])}">${e.values[k]!=null?fmtP(k,e.values[k]):''}</td>`).join('')}<td>${adds}</td><td class="note">${esc(e.note)}</td></tr>`;
+  }
+  return h+`</tbody></table></div>`;
+};
+
+VIEWS.reglages=()=>{
+  const s=set();
+  let h=`<h2>Connexion</h2><div class="card">`;
+  if(S.connMode==='ha') h+=`<div class="c-ok">✅ Connecté via Home Assistant (session de l'appli). Données synchronisées dans HA.</div>`;
+  else if(S.connMode==='token') h+=`<div class="c-ok">✅ Connecté avec un token.</div><button class="btn sm dan" style="margin-top:8px" data-act="logout">Oublier le token</button>`;
+  else h+=`<div class="c-warn">Hors ligne : les données restent sur cet appareil${S.connErr?` (${esc(S.connErr)})`:''}.</div>
+    <div class="hint">Le plus simple : ouvre cette page depuis un dashboard « Page web » de Home Assistant. Sinon, colle un token d'accès longue durée (Profil HA > Sécurité).</div>
+    <label class="f">URL Home Assistant</label><input id="haurl" value="${esc(localStorage.getItem(LS_URL)||location.origin)}">
+    <label class="f">Token longue durée</label><input id="hatok" type="password" autocomplete="off">
+    <button class="btn pri" style="margin-top:10px" data-act="login">Se connecter</button>`;
+  h+=`</div>`;
+
+  h+=`<h2>Bac</h2><div class="card"><label class="f" style="margin-top:0">Volume d'eau net (litres)</label><input inputmode="decimal" data-set="volume" value="${s.volume??''}" placeholder="ex : 250">
+    <div class="hint">Sert à convertir les ml de produit en hausse de mg/L ou de dKH.</div></div>`;
+
+  h+=`<h2>Paramètres suivis</h2><div class="card"><table class="ptbl"><tr class="mut small"><td></td><td>Min</td><td>Cible</td><td>Max</td></tr>`;
+  for(const k of ORDER){ const p=s.params[k];
+    h+=`<tr><td><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" style="width:auto" data-pen="${k}" ${p.enabled?'checked':''}>${PARAMS[k].label}</label></td>
+    ${['min','target','max'].map(f=>`<td><input inputmode="decimal" data-prm="${k}.${f}" value="${String(p[f]).replace('.',',')}"></td>`).join('')}</tr>`; }
+  h+=`</table></div>`;
+
+  h+=`<h2>Têtes ReefDose</h2><div class="card">`;
+  const opts=sel=>`<option value="">— aucune —</option>`+(S.entities.length?S.entities:[]).map(e=>`<option ${e===sel?'selected':''}>${esc(e)}</option>`).join('')+(sel&&!S.entities.includes(sel)?`<option selected>${esc(sel)}</option>`:'');
+  s.heads.forEach((hd,i)=>{
+    const v=headState(hd);
+    h+=`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b class="grow">Tête ${i+1}</b>${v!=null?`<span class="c-ok small">${fmt(v,1)} ml/j</span>`:''}</div>
+      <label class="f">Produit</label><select data-head="${i}.product"><option value="">— non utilisée —</option>${Object.entries(s.products).map(([pk,P])=>`<option value="${pk}" ${pk===hd.product?'selected':''}>${esc(P.name)}</option>`).join('')}</select>
+      <label class="f">Entité HA de la dose journalière</label>${S.entities.length?`<select data-head="${i}.entity">${opts(hd.entity)}</select>`:`<input data-head="${i}.entity" value="${esc(hd.entity)}" placeholder="sensor.…_daily_dose">`}
+      <label class="f">Type de valeur</label><select data-head="${i}.mode"><option value="consigne" ${hd.mode!=='cumul'?'selected':''}>Consigne (ml/jour programmés)</option><option value="cumul" ${hd.mode==='cumul'?'selected':''}>Cumul du jour (remis à 0 à minuit)</option></select></div>`;
+  });
+  h+=`<div class="hint">Choisis l'entité « dose journalière » (daily dose) de chaque tête, créée par l'intégration ha-reefbeat. Les entités contenant « dose » apparaissent en premier.</div>
+    <button class="btn sm" style="margin-top:8px" data-act="addhead">+ Ajouter une tête</button> <button class="btn sm" data-act="resync">↻ Relire l'historique des doses</button></div>`;
+
+  h+=`<h2>Produits (effet de 1 ml dans 100 L)</h2><div class="card">`;
+  for(const [pk,P] of Object.entries(s.products)){
+    h+=`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><input data-prod="${pk}.name" value="${esc(P.name)}" style="font-weight:600;margin-bottom:6px">
+      <div class="row small">${ELEMENTS.map(k=>`<label class="grow">${PARAMS[k].label} (${PARAMS[k].unit})<input inputmode="decimal" data-prod="${pk}.effects.${k}" value="${String(P.effects[k]??'').replace('.',',')}" placeholder="0"></label>`).join('')}</div>
+      <label class="small mut">Paramètre principal <select data-prod="${pk}.main">${ELEMENTS.map(k=>`<option value="${k}" ${P.main===k?'selected':''}>${PARAMS[k].label}</option>`).join('')}</select></label></div>`;
+  }
+  h+=`<div class="hint">Red Sea : A = +2 mg/L Ca, B = +0,1 dKH, C = +1 mg/L Mg. All For Reef : valeurs calculées à partir de l'étiquette, à vérifier.</div>
+    <button class="btn sm" style="margin-top:8px" data-act="addprod">+ Ajouter un produit</button></div>`;
+
+  h+=`<h2>Analyse</h2><div class="card">
+    <label class="f" style="margin-top:0">Fenêtre d'analyse (jours)</label><input inputmode="numeric" data-set="windowDays" value="${s.windowDays}">
+    <label class="f">Correction répartie sur (jours)</label><input inputmode="numeric" data-set="correctionDays" value="${s.correctionDays}">
+    <div class="row small" style="margin-top:6px">${ELEMENTS.map(k=>`<label class="grow">Max ${PARAMS[k].label}/j<input inputmode="decimal" data-mpd="${k}" value="${String(s.maxPerDay[k]).replace('.',',')}"></label>`).join('')}</div>
+    <div class="sw"><span>Publier les derniers tests en capteurs HA<br><span class="hint">sensor.aquarium_kh, _ca, _mg, _no3, _po4…</span></span><input type="checkbox" data-set="pushSensors" ${s.pushSensors?'checked':''}></div>
+  </div>`;
+
+  h+=`<h2>Données</h2><div class="card row" style="flex-wrap:wrap;gap:8px">
+    <button class="btn sm" data-act="json">Exporter (JSON)</button>
+    <label class="btn sm">Importer (JSON)<input type="file" accept="application/json" id="impfile" hidden></label>
+    <button class="btn sm" data-act="reseed">Réimporter l'historique du tableau</button>
+    <button class="btn sm dan" data-act="reset">Tout effacer</button></div>`;
+  return h;
+};
+
+/* ---------- Rendu & événements ---------- */
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('act',b.dataset.tab===S.tab));
+  document.getElementById('main').innerHTML=VIEWS[S.tab]();
+  renderConn();
+}
+function toast(msg,err){
+  const el=document.getElementById('toast'); el.innerHTML=`<div class="toast ${err?'err':''}">${msg}</div>`;
+  clearTimeout(S.toastT); S.toastT=setTimeout(()=>el.innerHTML='',err?6000:4000);
+}
+function go(tab){ S.tab=tab; render(); window.scrollTo(0,0); }
+
+function updatePin(k){
+  const card=document.querySelector(`.pin[data-k="${k}"]`); if(!card) return;
+  const raw=parseNum(S.form.values[k]); const v=k==='sal'?normSal(raw):raw;
+  card.classList.remove('ok','low','high'); if(v!=null) card.classList.add(status(k,v));
+  const a=analyze().p[k], p=pr(k);
+  let t=''; if(v!=null&&a.last&&a.last.date!==S.form.date) t=`Δ ${sgn(v-a.last.v,p.dec)}`;
+  if(k==='sal'&&raw!=null&&raw!==v) t+=` → ${fmt(v,1)} ppt`;
+  card.querySelector('.dl').textContent=t;
+}
+
+async function saveForm(){
+  const F=S.form, values={}, adds={};
+  for(const k of ORDER){ let v=parseNum(F.values[k]); if(v!=null){ if(k==='sal') v=normSal(v); values[k]=v; } }
+  for(const [pk,s] of Object.entries(F.adds)){ const v=parseNum(s); if(v) adds[pk]=v; }
+  if(!Object.keys(values).length&&!Object.keys(adds).length&&!F.note.trim()){ toast('Rien à enregistrer',true); return; }
+  let e=S.data.entries.find(x=>x.date===F.date);
+  // Valeurs non affichées (paramètre désactivé) conservées
+  if(e){ for(const k of ORDER) if(!set().params[k].enabled && e.values[k]!=null) values[k]=e.values[k]; e.values=values; e.adds=adds; e.note=F.note.trim(); }
+  else{ e={id:uid(),date:F.date,values,adds,note:F.note.trim()}; S.data.entries.push(e); }
+  await saveData(true);
+  const A=analyze();
+  const msgs=Object.keys(values).filter(k=>status(k,values[k])!=='ok').map(k=>`${PARAMS[k].label} ${status(k,values[k])==='low'?'bas':'haut'} (${fmtP(k,values[k])})`);
+  toast(msgs.length?`✅ Enregistré · ⚠️ ${msgs.join(', ')}. Voir l'onglet Analyse`:'✅ Enregistré · tout est dans les plages 👍');
+  S.form=null; pushSensors();
+  S.tab='tableau'; render(); window.scrollTo(0,0);
+}
+
+function csvExport(){
+  const ks=ORDER, E=sortedEntries(), prods=Object.keys(set().products);
+  const rows=[['Date',...ks.map(k=>PARAMS[k].label),...prods.map(p=>'Ajout '+p),'Note']];
+  E.forEach(e=>rows.push([frDate(e.date),...ks.map(k=>e.values[k]!=null?String(e.values[k]).replace('.',','):''),...prods.map(p=>e.adds?.[p]!=null?String(e.adds[p]).replace('.',','):''),e.note||'']));
+  download('suivi-aquarium.csv',rows.map(r=>r.map(c=>/[;"\n]/.test(c)?`"${c.replace(/"/g,'""')}"`:c).join(';')).join('\n'),'text/csv');
+}
+function download(name,content,type){
+  const blob=new Blob(['﻿'+content],{type:type+';charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  if(navigator.clipboard) navigator.clipboard.writeText(content).then(()=>toast('Fichier téléchargé (et copié dans le presse-papier)')).catch(()=>{});
+}
+
+document.addEventListener('click',async ev=>{
+  const nb=ev.target.closest('nav button'); if(nb){ go(nb.dataset.tab); return; }
+  const el=ev.target.closest('[data-act]'); if(!el) return;
+  const act=el.dataset.act, k=el.dataset.k;
+  if(act==='inc'||act==='dec'){
+    const p=pr(k), a=analyze().p[k]; let v=parseNum(S.form.values[k]);
+    if(v==null) v=a.last?a.last.v:p.target; else v+= (act==='inc'?1:-1)*p.step;
+    v=Math.max(0,Math.round(v/p.step)*p.step); v=+v.toFixed(Math.max(p.dec,2));
+    S.form.values[k]=fmt(v,p.dec).replace(/\s/g,''); const inp=document.querySelector(`[data-in="${k}"]`); inp.value=S.form.values[k]; updatePin(k);
+  }
+  else if(act==='today'){ S.formDate=todayISO(); render(); }
+  else if(act==='save') saveForm();
+  else if(act==='del'){ if(confirm('Supprimer cette entrée ?')){ S.data.entries=S.data.entries.filter(e=>e.id!==el.dataset.id); S.form=null; await saveData(true); pushSensors(); toast('Entrée supprimée'); render(); } }
+  else if(act==='edit'){ S.formDate=el.dataset.date; S.form=null; go('saisie'); }
+  else if(act==='goanal'){ S.chartParam=k; S.chartSel=null; go('analyse'); }
+  else if(act==='cp'){ S.chartParam=k; S.chartSel=null; render(); }
+  else if(act==='cr'){ S.chartRange=+el.dataset.d; render(); }
+  else if(act==='pt'){ S.chartSel=el.dataset.date; render(); }
+  else if(act==='csv') csvExport();
+  else if(act==='json') download(`aquarium-sauvegarde-${todayISO()}.json`,JSON.stringify(S.data,null,1),'application/json');
+  else if(act==='login'){
+    const u=document.getElementById('haurl').value.trim(), t=document.getElementById('hatok').value.trim();
+    if(!t){ toast('Colle un token',true); return; }
+    localStorage.setItem(LS_URL,u); localStorage.setItem(LS_TOKEN,t);
+    await start(); toast(S.conn?'Connecté ✅':'Échec : '+S.connErr,!S.conn);
+  }
+  else if(act==='logout'){ localStorage.removeItem(LS_TOKEN); S.conn=null; S.connMode='offline'; render(); }
+  else if(act==='addhead'){ set().heads.push({entity:'',product:'',mode:'consigne'}); await saveData(); render(); }
+  else if(act==='addprod'){ const name=prompt('Nom du produit ?'); if(name){ const key='P'+Date.now().toString(36); set().products[key]={name,main:'kh',effects:{}}; await saveData(); render(); } }
+  else if(act==='resync'){ await loadStates(); await syncDoses(); toast('Historique des doses relu'); render(); }
+  else if(act==='reseed'){ if(confirm("Réimporter les lignes du tableau d'origine ? Les dates déjà saisies ne sont pas modifiées.")){ const have=new Set(S.data.entries.map(e=>e.date)); const add=parseSeed().filter(e=>!have.has(e.date)); S.data.entries.push(...add); await saveData(true); toast(`${add.length} entrées ajoutées`); render(); } }
+  else if(act==='reset'){ if(confirm('Effacer TOUTES les données (tests, réglages) ?')&&confirm('Vraiment sûr ?')){ S.data=fixData({version:1,settings:defaultSettings(),entries:[],doseLog:{}}); await saveData(true); render(); } }
+});
+
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.dataset.in){ S.form.values[t.dataset.in]=t.value; updatePin(t.dataset.in); }
+  else if(t.dataset.add){ S.form.adds[t.dataset.add]=t.value; }
+  else if(t.id==='fnote'){ S.form.note=t.value; }
+});
+document.addEventListener('change',async ev=>{
+  const t=ev.target, s=S.data&&set(); if(!s) return;
+  if(t.id==='fdate'){ if(t.value){ S.formDate=t.value; S.form=null; render(); } return; }
+  if(t.id==='impfile'){ const f=t.files[0]; if(!f) return;
+    try{ const d=JSON.parse(await f.text()); if(!d.entries) throw new Error('fichier invalide'); if(!confirm(`Remplacer les données actuelles par ${d.entries.length} entrées ?`)) return;
+      S.data=fixData(d); await saveData(true); toast('Import réussi'); render(); }catch(e){ toast('Import impossible : '+e.message,true); } return; }
+  let changed=true, rerender=false;
+  if(t.dataset.set){ const f=t.dataset.set;
+    if(f==='pushSensors') s.pushSensors=t.checked;
+    else { const v=parseNum(t.value); s[f]= f==='volume'?(v&&v>0?v:null):(v&&v>0?Math.round(v):s[f]); } }
+  else if(t.dataset.pen){ s.params[t.dataset.pen].enabled=t.checked; }
+  else if(t.dataset.prm){ const [k,f]=t.dataset.prm.split('.'); const v=parseNum(t.value); if(v!=null) s.params[k][f]=v; }
+  else if(t.dataset.mpd){ const v=parseNum(t.value); if(v) s.maxPerDay[t.dataset.mpd]=v; }
+  else if(t.dataset.head){ const [i,f]=t.dataset.head.split('.'); s.heads[+i][f]=t.value; rerender=true; }
+  else if(t.dataset.prod){ const parts=t.dataset.prod.split('.'); const P=s.products[parts[0]];
+    if(parts[1]==='effects'){ const v=parseNum(t.value); if(v==null) delete P.effects[parts[2]]; else P.effects[parts[2]]=v; } else P[parts[1]]=t.value; }
+  else changed=false;
+  if(changed){ await saveData(); if(t.dataset.head&&t.dataset.head.endsWith('entity')||t.dataset.head?.endsWith('mode')) syncDoses(); if(rerender) render(); }
+});
+document.addEventListener('keydown',ev=>{ // Entrée = champ suivant
+  if(ev.key==='Enter'&&ev.target.dataset&&ev.target.dataset.in){ ev.preventDefault();
+    const ins=[...document.querySelectorAll('[data-in]')]; const i=ins.indexOf(ev.target); (ins[i+1]||document.querySelector('[data-add]'))?.focus(); }
+});
+
+async function start(){
+  document.getElementById('main').innerHTML='<div class="empty">Chargement…</div>';
+  await connect(); renderConn();
+  await loadData();
+  if(S.conn){ await loadStates(); render(); syncDoses().then(()=>{ if(S.tab!=='saisie') render(); }); pushSensors(); }
+  else render();
+}
+start();
+</script>
+</body>
+</html>

@@ -108,7 +108,7 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
   <section id="v-add" class="view" hidden>
     <h2>Ajouter un corail</h2>
     <p class="note">Prends une photo nette, de face, sous un éclairage blanc si possible (les éclairages très bleus trompent les couleurs).</p>
-    <label class="drop" id="dropA">📷 Prendre ou choisir une photo<input id="fileA" type="file" accept="image/*"></label>
+    <label class="drop" id="dropA">📷 Prendre ou choisir une photo<input id="fileA" type="file" accept="image/*,.heic,.heif"></label>
     <img id="prevA" class="prev" alt="" hidden>
     <div class="row" id="idRow" hidden><button class="sec" id="btnId">Identifier avec l'IA</button></div>
     <div id="busyA"></div>
@@ -170,14 +170,25 @@ function go(v,id){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 
 /* ---------- images ---------- */
-async function prep(file){
-  const url=URL.createObjectURL(file);
+async function toJpeg(blob){
+  const url=URL.createObjectURL(blob);
   try{const im=new Image();im.src=url;await im.decode();
-    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
-    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.86));
-  }catch{return file}finally{URL.revokeObjectURL(url)}
+    const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)throw 0;
+    const k=Math.min(1,1600/Math.max(w,h));const c=document.createElement('canvas');
+    c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const out=await new Promise(r=>c.toBlob(r,'image/jpeg',0.86));if(!out)throw 0;return out;
+  }finally{URL.revokeObjectURL(url)}
 }
+let heicLib=null;
+function loadHeic(){return heicLib||=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';s.onload=()=>window.heic2any?ok(window.heic2any):ko();s.onerror=()=>{heicLib=null;ko()};document.head.append(s)})}
+/* Toute photo devient un JPEG d'au plus 1600 px ; les HEIC (iPhone, certains Android) sont convertis d'abord. */
+async function prep(file,el){
+  try{return await toJpeg(file)}catch{}
+  busy(el,'Conversion de la photo (format HEIC)…');
+  try{const h=await loadHeic();let j=await h({blob:file,toType:'image/jpeg',quality:0.9});if(Array.isArray(j))j=j[0];return await toJpeg(j)}
+  catch{throw new Error('photo')}finally{busy(el)}
+}
+const BADPHOTO="Cette photo n'a pas pu être ouverte. Astuce : dans les réglages de l'appareil photo, choisis le format JPEG (« Le plus compatible » sur iPhone), ou fais une capture d'écran de la photo.";
 async function upload(blob){if(!S.assets)return null;try{return (await S.assets.upload(blob)).id}catch{toast("La photo n'a pas pu être enregistrée");return null}}
 const src=id=>'/_blob/'+encodeURIComponent(id);
 const PH='<svg class="ph" viewBox="0 0 120 90"><rect width="120" height="90" fill="#0a3d52"/><path d="M60 80V40m0 14l-14-16m14 8l14-18" stroke="#ff7a6b" stroke-width="6" stroke-linecap="round"/></svg>';
@@ -193,7 +204,8 @@ async function ask(prompt,images){
 /* ---------- ajout ---------- */
 $('#fileA').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  S.fileA=await prep(f);S.ficheA=null;$('#idOut').innerHTML='';
+  S.ficheA=null;$('#idOut').innerHTML='';$('#prevA').hidden=true;$('#idRow').hidden=true;
+  try{S.fileA=await prep(f,$('#busyA'))}catch{S.fileA=null;$('#idOut').innerHTML='<p class="warn">'+esc(BADPHOTO)+'</p>';return}
   const p=$('#prevA');p.src=URL.createObjectURL(S.fileA);p.hidden=false;$('#idRow').hidden=!S.img;
   if(S.img)$('#btnId').click();
 };
@@ -266,7 +278,7 @@ function renderDetail(){
     if(Array.isArray(f.conseils)&&f.conseils.length)h+='<div class="box"><h3>Conseils</h3><ul class="t">'+f.conseils.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(f.attention?'<p class="warn">⚠ '+esc(f.attention)+'</p>':'')+'</div>';
   }
   h+='<div class="box"><h3>Dans mon bac</h3><div class="kv"><div><label for="d-spot">Emplacement</label><input id="d-spot" value="'+esc(c.spot)+'" placeholder="ex. milieu gauche"></div><div><label for="d-par">PAR mesuré</label><input id="d-par" type="number" inputmode="decimal" value="'+esc(c.par??'')+'"></div></div><label for="d-name">Nom</label><input id="d-name" value="'+esc(c.name)+'"><div class="row" style="margin-top:10px"><button id="d-save">Enregistrer</button>'+(c.fiche?'<button id="regen">Recalculer la fiche</button>':'')+'</div><div id="busyD2"></div></div>';
-  h+='<div class="box"><h3>Suivi et diagnostic</h3><p class="note">Ajoute une photo pour suivre sa croissance, ou demande à l\'IA de vérifier sa santé (blanchissement, polypes rétractés, nécrose, parasites…).</p><label class="drop">📷 Nouvelle photo<input id="fileJ" type="file" accept="image/*"></label><img id="prevJ" class="prev" alt="" hidden><label for="noteJ">Note</label><input id="noteJ" placeholder="ex. polypes bien sortis, nouvelle branche"><div class="row" style="margin-top:10px"><button class="pri" id="addJ">Ajouter au journal</button>'+(S.img?'<button class="sec" id="diagJ">Diagnostic santé IA</button>':'')+'</div><div id="busyJ"></div><div id="diagOut"></div></div>';
+  h+='<div class="box"><h3>Suivi et diagnostic</h3><p class="note">Ajoute une photo pour suivre sa croissance, ou demande à l\'IA de vérifier sa santé (blanchissement, polypes rétractés, nécrose, parasites…).</p><label class="drop">📷 Nouvelle photo<input id="fileJ" type="file" accept="image/*,.heic,.heif"></label><img id="prevJ" class="prev" alt="" hidden><label for="noteJ">Note</label><input id="noteJ" placeholder="ex. polypes bien sortis, nouvelle branche"><div class="row" style="margin-top:10px"><button class="pri" id="addJ">Ajouter au journal</button>'+(S.img?'<button class="sec" id="diagJ">Diagnostic santé IA</button>':'')+'</div><div id="busyJ"></div><div id="diagOut"></div></div>';
   const J=[...(c.journal||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id>a.id?1:-1));
   h+='<div class="box"><h3>Journal</h3>'+(J.length?'<ul class="tl">'+J.map(j=>'<li>'+(j.photo?'<img alt="" loading="lazy" src="'+src(j.photo)+'">':'<div></div>')+'<div><div class="d">'+fdate(j.date)+'</div>'+(j.note?'<div>'+esc(j.note)+'</div>':'')+(j.diag?diagHTML(j.diag):'')+'<button class="chip" data-del="'+esc(j.id)+'">Retirer</button></div></li>').join('')+'</ul>':'<p class="note">Aucune entrée pour l\'instant.</p>')+'</div>';
   h+='<div class="row"><button id="delC">Supprimer ce corail</button></div>';
@@ -280,7 +292,7 @@ function bindDetail(c){
   let fileJ=null;
   $('#d-save').onclick=async()=>{const n=$('#d-name').value.trim()||c.name,p=$('#d-par').value;try{await saveCoral(c,{name:n,spot:$('#d-spot').value.trim(),par:p===''?null:+p});toast('Enregistré')}catch{toast("Échec de l'enregistrement")}};
   for(const r of document.querySelectorAll('#regen'))r.onclick=async()=>{if(!S.sample){toast("L'IA n'est pas disponible ici");return}const box=$('#busyD')||$('#busyD2');busy(box,"L'IA prépare la fiche…");try{const f=await ficheFromName($('#d-name')?.value.trim()||c.name);await saveCoral(c,{fiche:f});toast('Fiche mise à jour')}catch(e){toast(errMsg(e))}finally{busy(box)}};
-  $('#fileJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;fileJ=await prep(f);const p=$('#prevJ');p.src=URL.createObjectURL(fileJ);p.hidden=false};
+  $('#fileJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;fileJ=null;$('#diagOut').innerHTML='';try{fileJ=await prep(f,$('#busyJ'))}catch{$('#diagOut').innerHTML='<p class="warn">'+esc(BADPHOTO)+'</p>';return}const p=$('#prevJ');p.src=URL.createObjectURL(fileJ);p.hidden=false};
   const addEntry=async diag=>{const photo=fileJ?await upload(fileJ):null;const j={id:'j'+Date.now(),date:today(),photo,note:$('#noteJ').value.trim()};if(diag)j.diag=diag;
     if(!j.photo&&!j.note&&!diag){toast('Ajoute une photo ou une note');return}
     await saveCoral(c,{journal:[...(c.journal||[]),j],...(photo&&!c.photo?{photo}:{})});toast('Ajouté au journal')};

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes coraux</title>
+<meta name="claude:search" content="Carnet de coraux pour aquarium récifal : on ajoute la photo d'un corail, l'IA l'identifie et rédige sa fiche de soin (éclairage PAR, brassage, placement, paramètres d'eau). L'appli compare ces besoins aux mesures du bac, tient un journal photo de croissance et propose un diagnostic de santé à partir d'une photo. Interface mobile aux couleurs du récif, bleu profond et corail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, expert reef-keeper's field notebook, friendly on a phone by the tank.
+   IDEA: a reef field guide: each coral is a specimen card with its care label.
+   PICTURE: the coral collection itself, under a deep-sea band with a drawn reef silhouette.
+   COLOUR and TYPE: deep sea blue dominant, lagoon teal support, coral red accent; Sora + Figtree.
+   LAYOUT: one column on phone, card grid on wider screens, fixed bottom tab bar. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#05161d);--card:light-dark(#f2f7f7,#0c2630);--ink:light-dark(#0b2530,#e6f2f2);--mute:light-dark(#4f6970,#93adb3);--line:light-dark(#d6e4e5,#1d3c47);--sea:#0a3d52;--sea2:#06293a;--lagoon:#16a89c;--coral:#ff5d4f;--ok:#14916f;--warn:#d9822b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Sora,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,6vw,44px)}h2{font-size:24px}h3{font-size:17px}
+.top{background:linear-gradient(180deg,var(--sea2),var(--sea));color:#eaf7f6;position:relative;overflow:hidden;padding:22px max(5vw,16px) 0}
+.top p{margin:6px 0 0;color:#a9d3d2;max-width:60ch}
+.top svg{display:block;width:100%;height:90px;margin-top:10px}
+main{max-width:1040px;margin:0 auto;padding:20px max(4vw,14px)}
+.view[hidden]{display:none}
+button,.btn{font:600 16px Figtree,sans-serif;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.pri{background:var(--coral);border-color:var(--coral);color:#fff}
+.sec{background:var(--lagoon);border-color:var(--lagoon);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--lagoon);outline-offset:2px}
+input,select,textarea{font:16px Figtree,sans-serif;width:100%;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.bar input{flex:1 1 200px;width:auto}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px}
+.chip{flex:none;min-height:36px;padding:6px 14px;border-radius:99px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px}
+@media(max-width:600px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.cc{background:var(--card);border-radius:16px;overflow:hidden;border:1px solid var(--line);text-align:left;padding:0;display:flex;flex-direction:column;font-weight:400}
+.cc img,.ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--sea)}
+.cc div{padding:10px 12px 12px}.cc b{display:block;font:600 16px Sora,sans-serif;line-height:1.2}
+.sci{font-style:italic;color:var(--mute);font-size:14px}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:light-dark(#dff2f0,#103a40);color:light-dark(#0b5e57,#8fe0d6);margin-top:6px;white-space:nowrap}
+.pill.bad{background:light-dark(#ffe3df,#45201c);color:light-dark(#b8352a,#ffaba2)}
+.pill.ok{background:light-dark(#dcf3e9,#0f3a2c);color:light-dark(#0e6e52,#8de3c0)}
+.empty{text-align:center;padding:40px 16px;background:var(--card);border-radius:20px}
+.empty svg{width:140px;height:110px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.drop{border:2px dashed var(--lagoon);border-radius:18px;padding:26px 16px;text-align:center;display:block;cursor:pointer;font-weight:600}
+.drop input{display:none}
+.prev{max-height:340px;width:100%;object-fit:contain;border-radius:14px;background:#000;display:block;margin:12px 0}
+.busy{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;background:light-dark(#e6f5f4,#0f303a);margin:12px 0}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--lagoon);border-right-color:transparent;animation:r 0.9s linear infinite;flex:none}
+@keyframes r{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:720px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero img{width:100%;border-radius:18px;aspect-ratio:4/3;object-fit:cover}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kv div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kv small{display:block;color:var(--mute);font-size:13px}.kv strong{font-size:17px}
+.meter{height:10px;border-radius:99px;background:var(--line);position:relative;margin:8px 0 4px}
+.meter i{position:absolute;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,var(--lagoon),#f6c445)}
+.meter em{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--coral)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}td.n{text-align:right;white-space:nowrap}
+ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
+.tl{list-style:none;padding:0;margin:0}
+.tl li{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.tl img{width:96px;height:96px;object-fit:cover;border-radius:12px}
+.tl .d{font-size:13px;color:var(--mute);white-space:nowrap}
+.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--sea2);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+.nav button{background:none;border:0;color:#a9d3d2;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px}
+.nav button[aria-current=true]{color:#fff}.nav svg{width:24px;height:24px}
+.nav .add span{background:var(--coral);color:#fff;border-radius:99px;width:44px;height:30px;display:grid;place-items:center}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:9;max-width:90vw}
+.note{font-size:14px;color:var(--mute)}
+.warn{background:light-dark(#fff3e2,#3a2a12);border-radius:12px;padding:10px 14px;font-size:15px}
+.back{margin-bottom:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Mes coraux</h1>
+  <p id="sub">Photographie un corail : l'IA le reconnaît et te donne sa fiche de soin.</p>
+  <svg viewBox="0 0 600 90" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a6b"/><stop offset="1" stop-color="#c7372c"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd3c3"/><stop offset="1" stop-color="#0d7f76"/></linearGradient></defs>
+    <path d="M0 90V70q60-12 120-4t130-8 140 6 110-6 100 4v28z" fill="#04202c"/>
+    <g fill="url(#g1)"><path d="M70 72V40m0 10l-14-16m14 8l12-18" stroke="url(#g1)" stroke-width="7" stroke-linecap="round"/><path d="M455 70V28m0 18l-18-20m18 10l16-22m-16 34l22-8" stroke="url(#g1)" stroke-width="8" stroke-linecap="round"/></g>
+    <ellipse cx="250" cy="66" rx="42" ry="22" fill="url(#g2)"/><path d="M215 62q35-14 70 0M220 70q30-10 60 0" stroke="#0a5e57" stroke-width="3" fill="none"/>
+    <g fill="#f6c445"><circle cx="350" cy="58" r="9"/><circle cx="368" cy="62" r="8"/><circle cx="358" cy="44" r="7"/></g>
+    <path d="M540 72q-6-30 4-46m10 46q4-26-6-40m12 40q8-22 2-34" stroke="#8fe0d6" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </svg>
+</header>
+<main>
+  <div id="warn" class="warn" hidden></div>
+
+  <section id="v-list" class="view">
+    <div class="bar"><input id="q" type="search" placeholder="Rechercher un corail…" aria-label="Rechercher"><button class="pri" data-go="add">+ Ajouter</button></div>
+    <div class="chips" id="cats"></div>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section id="v-add" class="view" hidden>
+    <h2>Ajouter un corail</h2>
+    <p class="note">Prends une photo nette, de face, sous un éclairage blanc si possible (les éclairages très bleus trompent les couleurs).</p>
+    <label class="drop" id="dropA">📷 Prendre ou choisir une photo<input id="fileA" type="file" accept="image/*"></label>
+    <img id="prevA" class="prev" alt="" hidden>
+    <div class="row" id="idRow" hidden><button class="sec" id="btnId">Identifier avec l'IA</button></div>
+    <div id="busyA"></div>
+    <div id="idOut"></div>
+    <div class="box">
+      <label for="nameA">Nom du corail</label>
+      <input id="nameA" placeholder="ex. Euphyllia paradivisa, Acropora tenuis…">
+      <label for="noteA">Notes (achat, emplacement…)</label>
+      <textarea id="noteA" rows="2"></textarea>
+      <div class="row" style="margin-top:12px"><button class="pri" id="btnSave">Enregistrer</button><span class="note" id="saveHint">Si l'IA n'a pas encore créé la fiche, elle la génère à partir du nom.</span></div>
+    </div>
+  </section>
+
+  <section id="v-detail" class="view" hidden></section>
+
+  <section id="v-tank" class="view" hidden>
+    <h2>Mon bac</h2>
+    <p class="note">Entre tes dernières mesures. Chaque fiche de corail les compare à ses besoins.</p>
+    <form id="tankF" class="box">
+      <div class="kv" id="tankFields"></div>
+      <label for="t-date">Date des mesures</label><input id="t-date" type="date">
+      <div class="row" style="margin-top:14px"><button class="pri" type="submit">Enregistrer les mesures</button><span class="note" id="tankInfo"></span></div>
+    </form>
+    <div id="tankSum"></div>
+  </section>
+</main>
+
+<nav class="nav" aria-label="Navigation">
+  <button data-go="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21V9m0 5l-5-6m5 3l5-7M7 8V4m10 0v3"/></svg>Coraux</button>
+  <button data-go="add" class="add"><span>+</span>Ajouter</button>
+  <button data-go="tank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 13q4-3 9 0t9 0"/></svg>Mon bac</button>
+</nav>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
+const PARAMS=[['temp','Température','°C',0.1],['sal','Salinité','densité ×1000',1],['kh','KH','dKH',0.1],['ca','Calcium','mg/L',10],['mg','Magnésium','mg/L',10],['no3','Nitrates','mg/L',0.5],['po4','Phosphates','mg/L',0.01]];
+const CATS=['Tous','SPS','LPS','Corail mou','Zoanthus','Anémone','Autre'];
+const FLOW=['','Faible','Modéré','Fort'];
+const S={db:null,uid:null,assets:null,sample:null,img:false,corals:[],tank:null,cat:'Tous',cur:null,fileA:null,ficheA:null,ctl:null};
+
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+function warn(t){const e=$('#warn');e.textContent=t;e.hidden=!t}
+function busy(el,t){el.innerHTML=t?'<div class="busy"><div class="spin"></div><div>'+esc(t)+'</div><button type="button" id="stop">Arrêter</button></div>':'';const b=el.querySelector('#stop');if(b)b.onclick=()=>S.ctl?.abort()}
+function errMsg(e){return({not_granted:"L'accès à Claude a été refusé pour cette page.",rate_limited:"Trop de demandes pour l'instant : réessaie dans un moment.",image_rejected:"Cette image n'est pas lisible : essaie une autre photo (JPEG ou PNG).",refused:"L'IA n'a pas pu répondre à cette demande.",invalid_json:"Réponse de l'IA illisible : réessaie.",cancelled:'Arrêté.'})[e?.code]||"L'IA n'est pas joignable pour le moment : réessaie."}
+
+/* ---------- navigation ---------- */
+function go(v,id){
+  for(const s of document.querySelectorAll('.view'))s.hidden=s.id!=='v-'+v;
+  for(const b of document.querySelectorAll('.nav button'))b.setAttribute('aria-current',b.dataset.go===v||(v==='detail'&&b.dataset.go==='list'));
+  if(v==='detail'){S.cur=id;renderDetail()}
+  if(v==='tank')renderTank();
+  scrollTo(0,0);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+
+/* ---------- images ---------- */
+async function prep(file){
+  const url=URL.createObjectURL(file);
+  try{const im=new Image();im.src=url;await im.decode();
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.86));
+  }catch{return file}finally{URL.revokeObjectURL(url)}
+}
+async function upload(blob){if(!S.assets)return null;try{return (await S.assets.upload(blob)).id}catch{toast("La photo n'a pas pu être enregistrée");return null}}
+const src=id=>'/_blob/'+encodeURIComponent(id);
+const PH='<svg class="ph" viewBox="0 0 120 90"><rect width="120" height="90" fill="#0a3d52"/><path d="M60 80V40m0 14l-14-16m14 8l14-18" stroke="#ff7a6b" stroke-width="6" stroke-linecap="round"/></svg>';
+
+/* ---------- IA ---------- */
+const FICHE=`{"nom_commun":"nom courant en français ou nom commercial","nom_scientifique":"Genre espèce","categorie":"SPS|LPS|Corail mou|Zoanthus|Anémone|Autre","confiance":0-100,"alternatives":["autre possibilité"],"description":"1 à 2 phrases","difficulte":1-5,"croissance":"lente|moyenne|rapide","eclairage":{"par_min":nombre,"par_max":nombre,"conseil":"spectre, acclimatation"},"brassage":{"niveau":1-3 (1 faible, 2 modéré, 3 fort),"conseil":"type de flux"},"placement":{"zone":"bas|milieu|haut","conseil":"distances, voisins"},"alimentation":"phrase","parametres":{"temp":[min,max],"sal":[min,max] en densité ×1000 (ex. 1024),"kh":[min,max],"ca":[min,max],"mg":[min,max],"no3":[min,max],"po4":[min,max]},"conseils":["3 à 5 conseils concrets"],"attention":"agressivité, tentacules balayeurs, toxicité, ou chaîne vide"}`;
+const PRE="Tu es un expert en aquariophilie récifale. Réponds en français, uniquement avec un objet JSON de cette forme exacte :\n"+FICHE+"\nLes plages de paramètres sont les valeurs idéales en aquarium pour ce corail. ";
+async function ask(prompt,images){
+  S.ctl=new AbortController();
+  return S.sample.json(prompt,{images,signal:S.ctl.signal,modelTier:'default'});
+}
+
+/* ---------- ajout ---------- */
+$('#fileA').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  S.fileA=await prep(f);S.ficheA=null;$('#idOut').innerHTML='';
+  const p=$('#prevA');p.src=URL.createObjectURL(S.fileA);p.hidden=false;$('#idRow').hidden=!S.img;
+  if(S.img)$('#btnId').click();
+};
+$('#btnId').onclick=async()=>{
+  if(!S.fileA)return;const b=$('#btnId');b.disabled=true;busy($('#busyA'),"L'IA observe ta photo…");
+  try{
+    const r=await ask(PRE+"Identifie le corail visible sur cette photo d'aquarium récifal. Si plusieurs coraux sont visibles, prends le plus central. Indique ta confiance honnêtement.",[S.fileA]);
+    S.ficheA=r;$('#nameA').value=r.nom_commun||r.nom_scientifique||'';
+    $('#idOut').innerHTML='<div class="box"><h3>'+esc(r.nom_commun)+'</h3><div class="sci">'+esc(r.nom_scientifique)+'</div><span class="pill">'+esc(r.categorie)+'</span> <span class="pill '+((+r.confiance||0)<60?'bad':'ok')+'">Confiance '+esc(r.confiance)+' %</span><p>'+esc(r.description)+'</p>'+(Array.isArray(r.alternatives)&&r.alternatives.length?'<p class="note">Autres possibilités : '+r.alternatives.map(esc).join(', ')+'</p>':'')+'<p class="note">Corrige le nom ci-dessous si besoin : la fiche sera alors recalculée.</p></div>';
+  }catch(e){$('#idOut').innerHTML='<p class="warn">'+esc(errMsg(e))+'</p>'}
+  finally{b.disabled=false;busy($('#busyA'))}
+};
+async function ficheFromName(name){
+  return ask(PRE+'Rédige la fiche de soin du corail suivant : "'+name.replace(/"/g,"'").slice(0,120)+'". Confiance = ta certitude que ce nom désigne bien un corail connu.');
+}
+$('#btnSave').onclick=async()=>{
+  const name=$('#nameA').value.trim();if(!name){toast('Donne un nom au corail');return}
+  if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const b=$('#btnSave');b.disabled=true;
+  try{
+    let f=S.ficheA;const aiName=f&&[f.nom_commun,f.nom_scientifique].some(n=>n&&n.toLowerCase()===name.toLowerCase());
+    if(S.sample&&(!f||!aiName)){busy($('#busyA'),"L'IA prépare la fiche de soin…");try{f=await ficheFromName(name)}catch(e){toast(errMsg(e));f=null}}
+    busy($('#busyA'),'Enregistrement…');
+    const photo=S.fileA?await upload(S.fileA):null;const id='c'+Date.now();
+    const doc={name,note:$('#noteA').value.trim(),photo,fiche:f||null,created:Date.now(),date:today(),par:null,spot:'',journal:photo?[{id:'j'+Date.now(),date:today(),photo,note:'Arrivée dans le bac'}]:[]};
+    await coralsRef().doc(id).set(doc);
+    S.fileA=null;S.ficheA=null;$('#fileA').value='';$('#prevA').hidden=true;$('#idRow').hidden=true;$('#idOut').innerHTML='';$('#nameA').value='';$('#noteA').value='';
+    toast('Corail enregistré');go('detail',id);
+  }catch(e){toast(e?.code==='quota_exceeded'?'Espace de stockage plein':"Échec de l'enregistrement")}
+  finally{b.disabled=false;busy($('#busyA'))}
+};
+
+/* ---------- liste ---------- */
+function gaps(c){
+  const p=c.fiche?.parametres,t=S.tank;if(!p||!t)return null;const out=[];
+  for(const[k,l]of PARAMS){const r=p[k],v=t[k];if(!Array.isArray(r)||v==null||v==='')continue;
+    if(+v<+r[0])out.push({k,l,dir:'trop bas',v,r});else if(+v>+r[1])out.push({k,l,dir:'trop haut',v,r})}
+  return out;
+}
+function status(c){const g=gaps(c);if(g===null)return'';return g.length?'<span class="pill bad">'+g.length+' écart'+(g.length>1?'s':'')+'</span>':'<span class="pill ok">Bac conforme</span>'}
+function renderCats(){$('#cats').innerHTML=CATS.map(c=>'<button class="chip" aria-pressed="'+(c===S.cat)+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')}
+$('#cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){S.cat=b.dataset.c;renderCats();renderList()}};
+$('#q').oninput=()=>renderList();
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase();
+  const list=S.corals.filter(c=>(S.cat==='Tous'||(c.fiche?.categorie||'Autre')===S.cat)&&(!q||(c.name+' '+(c.fiche?.nom_scientifique||'')).toLowerCase().includes(q)));
+  $('#sub').textContent=S.corals.length?S.corals.length+' corail'+(S.corals.length>1?'x':'')+' dans ton bac':"Photographie un corail : l'IA le reconnaît et te donne sa fiche de soin.";
+  if(!S.corals.length){$('#grid').innerHTML='<div class="empty" style="grid-column:1/-1"><svg viewBox="0 0 140 110"><ellipse cx="70" cy="96" rx="60" ry="10" fill="var(--line)"/><path d="M70 92V40m0 22l-22-24m22 12l20-28" stroke="#ff5d4f" stroke-width="10" stroke-linecap="round" fill="none"/></svg><h3>Aucun corail pour l\'instant</h3><p class="note">Ajoute ton premier corail avec une photo : l\'IA s\'occupe du reste.</p><button class="pri" data-go="add">Ajouter mon premier corail</button></div>';return}
+  if(!list.length){$('#grid').innerHTML='<p class="note">Aucun corail ne correspond.</p>';return}
+  $('#grid').innerHTML=list.map(c=>'<button class="cc" data-id="'+esc(c.id)+'">'+(c.photo?'<img loading="lazy" alt="" src="'+src(c.photo)+'">':PH)+'<div><b>'+esc(c.name)+'</b><span class="sci">'+esc(c.fiche?.nom_scientifique||'')+'</span><br><span class="pill">'+esc(c.fiche?.categorie||'Sans fiche')+'</span> '+status(c)+'</div></button>').join('');
+}
+$('#grid').onclick=e=>{const b=e.target.closest('[data-id]');if(b)go('detail',b.dataset.id)};
+
+/* ---------- fiche détaillée ---------- */
+function renderDetail(){
+  const c=S.corals.find(x=>x.id===S.cur),el=$('#v-detail');
+  if(!c){el.innerHTML='<button class="back" data-go="list">← Mes coraux</button><p class="note">Ce corail n\'existe plus.</p>';return}
+  const f=c.fiche||{},e=f.eclairage||{},br=f.brassage||{},pl=f.placement||{},g=gaps(c);
+  const pmax=Math.max(600,(+e.par_max||0)+100),pc=v=>Math.min(100,Math.max(0,v/pmax*100));
+  let h='<button class="back" data-go="list">← Mes coraux</button><div class="hero"><div>'+(c.photo?'<img alt="" src="'+src(c.photo)+'">':PH)+'</div><div><h2>'+esc(c.name)+'</h2><div class="sci">'+esc(f.nom_scientifique||'')+'</div><span class="pill">'+esc(f.categorie||'Sans fiche')+'</span> '+status(c)+(f.description?'<p>'+esc(f.description)+'</p>':'')+(c.note?'<p class="note">'+esc(c.note)+'</p>':'');
+  if(f.difficulte)h+='<div class="kv"><div><small>Difficulté</small><strong>'+'●'.repeat(Math.min(5,+f.difficulte||0))+'○'.repeat(Math.max(0,5-(+f.difficulte||0)))+'</strong></div><div><small>Croissance</small><strong>'+esc(f.croissance)+'</strong></div></div>';
+  h+='</div></div>';
+  if(!c.fiche){h+='<div class="box"><p>Pas encore de fiche de soin pour ce corail.</p><button class="sec" id="regen">Générer la fiche avec l\'IA</button><div id="busyD"></div></div>'}
+  else{
+    h+='<div class="box"><h3>Éclairage</h3><div class="meter"><i style="left:'+pc(+e.par_min)+'%;width:'+(pc(+e.par_max)-pc(+e.par_min))+'%"></i>'+(c.par?'<em style="left:'+pc(+c.par)+'%"></em>':'')+'</div><div class="scale"><span>0</span><span>PAR idéal '+esc(e.par_min)+'–'+esc(e.par_max)+'</span><span>'+pmax+'</span></div><p>'+esc(e.conseil)+'</p>'+(c.par?'<p class="note">PAR mesuré à son emplacement : <b>'+esc(c.par)+'</b> '+((+c.par<+e.par_min)?'(trop faible)':(+c.par>+e.par_max)?'(trop fort)':'(dans la plage)')+'</p>':'')+'</div>';
+    h+='<div class="kv"><div><small>Brassage</small><strong>'+esc(FLOW[+br.niveau]||br.niveau)+'</strong><p class="note">'+esc(br.conseil)+'</p></div><div><small>Placement</small><strong>Zone '+esc(pl.zone)+'</strong><p class="note">'+esc(pl.conseil)+'</p></div></div>';
+    if(f.alimentation)h+='<div class="box"><h3>Alimentation</h3><p>'+esc(f.alimentation)+'</p></div>';
+    const p=f.parametres||{};
+    h+='<div class="box"><h3>Paramètres de l\'eau</h3><table><thead><tr><th>Paramètre</th><th class="n">Idéal</th><th class="n">Ton bac</th></tr></thead><tbody>'+PARAMS.filter(([k])=>Array.isArray(p[k])).map(([k,l,u])=>{const v=S.tank?.[k];const bad=g?.find(x=>x.k===k);return'<tr><td>'+l+'</td><td class="n">'+esc(p[k][0])+'–'+esc(p[k][1])+' '+u+'</td><td class="n">'+(v==null||v===''?'<span class="note">—</span>':bad?'<span class="pill bad">'+esc(v)+' · '+bad.dir+'</span>':'<span class="pill ok">'+esc(v)+'</span>')+'</td></tr>'}).join('')+'</tbody></table>'+(S.tank?'':'<p class="note">Entre tes mesures dans « Mon bac » pour voir la comparaison.</p>')+'</div>';
+    if(Array.isArray(f.conseils)&&f.conseils.length)h+='<div class="box"><h3>Conseils</h3><ul class="t">'+f.conseils.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(f.attention?'<p class="warn">⚠ '+esc(f.attention)+'</p>':'')+'</div>';
+  }
+  h+='<div class="box"><h3>Dans mon bac</h3><div class="kv"><div><label for="d-spot">Emplacement</label><input id="d-spot" value="'+esc(c.spot)+'" placeholder="ex. milieu gauche"></div><div><label for="d-par">PAR mesuré</label><input id="d-par" type="number" inputmode="decimal" value="'+esc(c.par??'')+'"></div></div><label for="d-name">Nom</label><input id="d-name" value="'+esc(c.name)+'"><div class="row" style="margin-top:10px"><button id="d-save">Enregistrer</button>'+(c.fiche?'<button id="regen">Recalculer la fiche</button>':'')+'</div><div id="busyD2"></div></div>';
+  h+='<div class="box"><h3>Suivi et diagnostic</h3><p class="note">Ajoute une photo pour suivre sa croissance, ou demande à l\'IA de vérifier sa santé (blanchissement, polypes rétractés, nécrose, parasites…).</p><label class="drop">📷 Nouvelle photo<input id="fileJ" type="file" accept="image/*"></label><img id="prevJ" class="prev" alt="" hidden><label for="noteJ">Note</label><input id="noteJ" placeholder="ex. polypes bien sortis, nouvelle branche"><div class="row" style="margin-top:10px"><button class="pri" id="addJ">Ajouter au journal</button>'+(S.img?'<button class="sec" id="diagJ">Diagnostic santé IA</button>':'')+'</div><div id="busyJ"></div><div id="diagOut"></div></div>';
+  const J=[...(c.journal||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id>a.id?1:-1));
+  h+='<div class="box"><h3>Journal</h3>'+(J.length?'<ul class="tl">'+J.map(j=>'<li>'+(j.photo?'<img alt="" loading="lazy" src="'+src(j.photo)+'">':'<div></div>')+'<div><div class="d">'+fdate(j.date)+'</div>'+(j.note?'<div>'+esc(j.note)+'</div>':'')+(j.diag?diagHTML(j.diag):'')+'<button class="chip" data-del="'+esc(j.id)+'">Retirer</button></div></li>').join('')+'</ul>':'<p class="note">Aucune entrée pour l\'instant.</p>')+'</div>';
+  h+='<div class="row"><button id="delC">Supprimer ce corail</button></div>';
+  el.innerHTML=h;bindDetail(c);
+}
+function diagHTML(d){const cl=d.etat==='bon'?'ok':d.etat==='probleme'?'bad':'';const lbl={bon:'Bonne santé',surveiller:'À surveiller',probleme:'Problème'}[d.etat]||d.etat;
+  const L=(t,a)=>Array.isArray(a)&&a.length?'<b>'+t+'</b><ul class="t">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
+  return'<div style="margin:6px 0"><span class="pill '+cl+'">'+esc(lbl)+'</span><p>'+esc(d.resume)+'</p>'+L('Observations',d.observations)+L('Causes possibles',d.causes)+L('Que faire',d.actions)+'</div>'}
+async function saveCoral(c,patch){const {id,...rest}=c;const next={...rest,...patch};await coralsRef().doc(id).set(next)}
+function bindDetail(c){
+  let fileJ=null;
+  $('#d-save').onclick=async()=>{const n=$('#d-name').value.trim()||c.name,p=$('#d-par').value;try{await saveCoral(c,{name:n,spot:$('#d-spot').value.trim(),par:p===''?null:+p});toast('Enregistré')}catch{toast("Échec de l'enregistrement")}};
+  for(const r of document.querySelectorAll('#regen'))r.onclick=async()=>{if(!S.sample){toast("L'IA n'est pas disponible ici");return}const box=$('#busyD')||$('#busyD2');busy(box,"L'IA prépare la fiche…");try{const f=await ficheFromName($('#d-name')?.value.trim()||c.name);await saveCoral(c,{fiche:f});toast('Fiche mise à jour')}catch(e){toast(errMsg(e))}finally{busy(box)}};
+  $('#fileJ').onchange=async e=>{const f=e.target.files[0];if(!f)return;fileJ=await prep(f);const p=$('#prevJ');p.src=URL.createObjectURL(fileJ);p.hidden=false};
+  const addEntry=async diag=>{const photo=fileJ?await upload(fileJ):null;const j={id:'j'+Date.now(),date:today(),photo,note:$('#noteJ').value.trim()};if(diag)j.diag=diag;
+    if(!j.photo&&!j.note&&!diag){toast('Ajoute une photo ou une note');return}
+    await saveCoral(c,{journal:[...(c.journal||[]),j],...(photo&&!c.photo?{photo}:{})});toast('Ajouté au journal')};
+  $('#addJ').onclick=async e=>{e.target.disabled=true;try{await addEntry()}catch{toast("Échec de l'enregistrement")}finally{e.target.disabled=false}};
+  const dg=$('#diagJ');if(dg)dg.onclick=async()=>{
+    if(!fileJ){toast("Choisis d'abord une photo récente");return}dg.disabled=true;busy($('#busyJ'),"L'IA examine ton corail…");
+    const t=S.tank?PARAMS.filter(([k])=>S.tank[k]!=null&&S.tank[k]!=='').map(([k,l,u])=>l+' '+S.tank[k]+' '+u).join(', '):'non renseignés';
+    try{const d=await ask('Tu es un expert en aquariophilie récifale. Voici une photo récente de mon corail "'+c.name.replace(/"/g,"'")+'" ('+(c.fiche?.nom_scientifique||'espèce non précisée')+'). Paramètres actuels du bac : '+t+'. PAR à son emplacement : '+(c.par??'inconnu')+'. Note : '+($('#noteJ').value.trim()||'aucune')+'. Évalue son état de santé visible (couleur, extension des polypes, tissu, nécrose, blanchissement, parasites, algues). Ne surinterprète pas une photo floue ou un éclairage bleu. Réponds en français, uniquement en JSON : {"etat":"bon|surveiller|probleme","resume":"1 à 2 phrases","observations":["..."],"causes":["causes probables, liées aux paramètres si pertinent"],"actions":["actions concrètes par priorité"]}',[fileJ]);
+      $('#diagOut').innerHTML='<div class="box">'+diagHTML(d)+'</div>';await addEntry(d);
+    }catch(e){$('#diagOut').innerHTML='<p class="warn">'+esc(errMsg(e))+'</p>'}finally{dg.disabled=false;busy($('#busyJ'))}
+  };
+  for(const b of document.querySelectorAll('[data-del]'))b.onclick=async()=>{try{await saveCoral(c,{journal:(c.journal||[]).filter(j=>j.id!==b.dataset.del)})}catch{toast('Échec')}};
+  const del=$('#delC');del.onclick=async()=>{if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Confirmer la suppression';del.className='pri';return}
+    try{await coralsRef().doc(c.id).delete();toast('Corail supprimé');go('list')}catch{toast('Échec de la suppression')}};
+}
+
+/* ---------- bac ---------- */
+$('#tankFields').innerHTML=PARAMS.map(([k,l,u,st])=>'<div><label for="t-'+k+'">'+l+' <small>('+u+')</small></label><input id="t-'+k+'" type="number" inputmode="decimal" step="'+st+'"></div>').join('');
+function renderTank(){
+  const t=S.tank||{};for(const[k]of PARAMS)$('#t-'+k).value=t[k]??'';$('#t-date').value=t.date||today();
+  $('#tankInfo').textContent=t.date?'Dernières mesures : '+fdate(t.date):'';
+  const bad=S.corals.map(c=>({c,g:gaps(c)})).filter(x=>x.g&&x.g.length);
+  $('#tankSum').innerHTML=!S.tank?'':!S.corals.length?'':bad.length?'<div class="box"><h3>Coraux concernés par un écart</h3><ul class="t">'+bad.map(x=>'<li><b>'+esc(x.c.name)+'</b> : '+x.g.map(g=>g.l+' '+g.dir+' ('+esc(g.v)+', idéal '+esc(g.r[0])+'–'+esc(g.r[1])+')').join(' ; ')+'</li>').join('')+'</ul></div>':'<div class="box"><span class="pill ok">Tous tes coraux sont dans leur plage idéale</span></div>';
+}
+$('#tankF').onsubmit=async e=>{e.preventDefault();if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const t={date:$('#t-date').value||today()};for(const[k]of PARAMS){const v=$('#t-'+k).value;t[k]=v===''?null:+v}
+  try{await S.db.doc('data/users/'+S.uid+'/tank').set(t);toast('Mesures enregistrées')}catch{toast("Échec de l'enregistrement")}};
+
+/* ---------- données ---------- */
+const coralsRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('corals');
+function refresh(){renderList();if(!$('#v-detail').hidden)renderDetail();if(!$('#v-tank').hidden)renderTank()}
+renderCats();renderList();go('list');
+(async()=>{
+  const [db,user,assets,sample]=await Promise.all(['db','user','assets','sample'].map(n=>claude.use(n).catch(()=>null)));
+  S.assets=assets;S.sample=sample;
+  if(sample){const lim=await sample.limits().catch(()=>null);S.img=!!lim?.images}
+  if(!S.img)$('#dropA').firstChild.textContent='📷 Choisir une photo (identification IA indisponible ici) ';
+  const uid=user?await user.id().catch(()=>null):null;
+  if(!db||!uid){warn("Connecte-toi à claude.ai pour enregistrer tes coraux.");return}
+  S.db=db;S.uid=uid;
+  const tm=setTimeout(()=>warn("Tes coraux ne sont pas encore joignables… vérifie ta connexion."),10000);
+  coralsRef().onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);warn('')}S.corals=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));refresh()},()=>{clearTimeout(tm);warn('Impossible de charger tes coraux pour le moment.')});
+  db.doc('data/users/'+uid+'/tank').onSnapshot(s=>{S.tank=s.exists?{...s.data()}:null;refresh()},()=>{});
+})();
+}
+</script>
+</body>
+</html>

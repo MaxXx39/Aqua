@@ -82,6 +82,7 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
 .back{margin-bottom:12px}
 .al{list-style:none;padding:0;margin:0 0 14px}.al li{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin-bottom:8px;background:light-dark(#ffe3df,#45201c)}
 .al li.warn{background:light-dark(#fff3e2,#3a2a12)}.al li.ok{background:light-dark(#dcf3e9,#0f3a2c)}.al b{flex:none}
+.banner.todo{background:light-dark(#e6f5f4,#0f303a)}
 .banner{width:100%;text-align:left;margin-bottom:14px;background:light-dark(#ffe3df,#45201c);border-color:transparent}
 .bilan{white-space:pre-wrap;margin-top:10px}
 .fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -90,6 +91,10 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
 .legend{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:8px 0}.legend i{flex:1;height:10px;border-radius:99px;background:linear-gradient(90deg,#1b2a6b,#16a89c 22%,#f6c445 44%,#ff5d4f 67%,#b0003a)}
 input[type=range]{padding:0;min-height:36px;border:0;background:none}
 details.box summary{cursor:pointer;min-height:28px}
+.trow{grid-template-columns:minmax(0,1fr) auto!important;align-items:center}.tact{justify-content:flex-end;gap:6px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.cmp img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--sea)}
+.calc{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+#buyMap{display:block}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
 .scroll{overflow-x:auto}.hist td,.hist th{white-space:nowrap;font-size:14px}
 </style>
@@ -120,6 +125,8 @@ details.box summary{cursor:pointer;min-height:28px}
 
   <section id="v-add" class="view" hidden>
     <h2>Ajouter un corail</h2>
+    <div class="chips" id="addModes"><button type="button" class="chip" data-am="add" aria-pressed="true">Ajouter à mes coraux</button><button type="button" class="chip" data-am="buy" aria-pressed="false">Vérifier avant achat</button></div>
+    <div id="am-add">
     <p class="note">Prends une photo nette, de face, sous un éclairage blanc si possible (les éclairages très bleus trompent les couleurs).</p>
     <label class="drop" id="dropA">📷 Prendre ou choisir une photo<input id="fileA" type="file" accept="image/*,.heic,.heif"></label>
     <img id="prevA" class="prev" alt="" hidden>
@@ -132,6 +139,15 @@ details.box summary{cursor:pointer;min-height:28px}
       <label for="noteA">Notes (achat, emplacement…)</label>
       <textarea id="noteA" rows="2"></textarea>
       <div class="row" style="margin-top:12px"><button class="pri" id="btnSave">Enregistrer</button><span class="note" id="saveHint">Si l'IA n'a pas encore créé la fiche, elle la génère à partir du nom.</span></div>
+    </div>
+    </div>
+    <div id="am-buy" hidden>
+      <p class="note">En magasin : photographie le corail ou tape son nom. L'appli vérifie qu'il convient à ton eau, ta lumière, tes coraux et ta population, et te montre où le placer.</p>
+      <label class="drop">📷 Photo du corail en magasin<input id="fileB" type="file" accept="image/*,.heic,.heif"></label>
+      <img id="prevB" class="prev" alt="" hidden>
+      <label for="nameB">Nom donné par le vendeur (facultatif)</label><input id="nameB" placeholder="ex. Duncanopsammia axifuga">
+      <div class="row" style="margin-top:12px"><button type="button" class="sec" id="btnBuy">Vérifier</button></div>
+      <div id="busyBuy"></div><div id="buyOut"></div>
     </div>
   </section>
 
@@ -149,16 +165,24 @@ details.box summary{cursor:pointer;min-height:28px}
     <p class="note">Avant du bac en bas de la vue de dessus. Cadres pointillés : les rampes.</p>
     <div class="box" id="lsel"></div>
     <div class="box"><h3>Tes coraux</h3><div id="ltab"></div></div>
+    <div class="box"><h3>Voisinage</h3><p class="note">Distances entre tes coraux placés, comparées à la portée de leurs tentacules balayeurs et à leur tendance à s'étaler.</p><div id="vois"></div><div class="row" style="margin-top:10px"><button type="button" class="sec" id="btnAgr">Analyser l'agressivité (IA)</button></div><div id="busyAgr"></div></div>
     <div class="box"><h3>Avis sur ton éclairage</h3><div id="lavis"></div></div>
     <details class="box"><summary><b>Réglages du bac, des rampes et du programme</b></summary><form id="lset"></form></details>
   </section>
   <section id="v-tank" class="view" hidden>
     <h2>Mon bac</h2>
     <p class="note">Tes tests d'eau, comparés aux besoins de chacun de tes coraux.</p>
+    <div class="chips" id="tnav"><button type="button" class="chip" data-sc="ent">Entretien</button><button type="button" class="chip" data-sc="tankF">Mesure</button><button type="button" class="chip" data-sc="chim">Chimie</button><button type="button" class="chip" data-sc="icp">ICP</button><button type="button" class="chip" data-sc="feedBox">Nourrissage</button><button type="button" class="chip" data-sc="faune">Population</button><button type="button" class="chip" data-sc="fig">Courbes</button></div>
     <div id="alerts"></div>
     <div class="box">
       <div class="row"><button class="sec" id="btnBilan">Bilan IA de mon bac</button><span class="note">L'IA croise tes mesures, leur évolution et les besoins de chaque corail.</span></div>
       <div id="busyB"></div><div id="bilan" class="bilan"></div>
+    </div>
+    <div class="box" id="ent"><h3>Entretien</h3><div id="entList"></div>
+      <details><summary class="note">Ajouter une tâche ou changer une fréquence</summary>
+        <div class="kv"><div><label for="e-name">Tâche</label><input id="e-name" placeholder="ex. Test KH"></div><div><label for="e-every">Tous les (jours)</label><input id="e-every" type="number" inputmode="numeric" min="1"></div></div>
+        <div class="row" style="margin-top:10px"><button type="button" id="e-add">Enregistrer</button></div>
+      </details>
     </div>
     <form id="tankF" class="box">
       <h3>Nouvelle mesure</h3>
@@ -167,7 +191,31 @@ details.box summary{cursor:pointer;min-height:28px}
       <div class="kv"><div><label for="t-date">Date</label><input id="t-date" type="date"></div><div><label for="t-note">Note</label><input id="t-note" placeholder="ex. changement d'eau 10 %"></div></div>
       <div class="row" style="margin-top:14px"><button class="pri" type="submit">Enregistrer la mesure</button></div>
     </form>
-    <div class="box"><h3>Nourrissage</h3>
+    <div class="box" id="chim"><h3>Chimie : corrections et pompe doseuse</h3>
+      <label for="ch-vol">Volume d'eau total du système (L)</label><input id="ch-vol" type="number" inputmode="decimal">
+      <p class="note">Reefer 250 : 245 L annoncés, environ 220 à 230 L réels une fois pierres et sable en place.</p>
+      <h3 style="margin-top:14px">Mes produits</h3><div id="prodList"></div>
+      <details><summary class="note">Ajouter un produit</summary>
+        <div class="kv"><div><label for="pr-param">Paramètre</label><select id="pr-param"><option value="kh">KH</option><option value="ca">Calcium</option><option value="mg">Magnésium</option></select></div>
+        <div><label for="pr-type">Type</label><select id="pr-type"><option value="label">Liquide du commerce</option><option value="maison">Solution maison</option><option value="poudre">Poudre pure</option></select></div></div>
+        <label for="pr-name">Nom</label><input id="pr-name" placeholder="ex. Red Sea Foundation B">
+        <div id="pr-f"></div>
+        <div class="row" style="margin-top:10px"><button type="button" id="pr-add">Ajouter le produit</button></div>
+      </details>
+      <h3 style="margin-top:16px">Calculateur de correction</h3>
+      <div class="kv"><div><label for="cc-param">Paramètre</label><select id="cc-param"><option value="kh">KH</option><option value="ca">Calcium</option><option value="mg">Magnésium</option></select></div><div><label for="cc-prod">Produit</label><select id="cc-prod"></select></div>
+      <div><label for="cc-cur">Valeur actuelle</label><input id="cc-cur" type="number" inputmode="decimal" step="0.1"></div><div><label for="cc-tgt">Cible</label><input id="cc-tgt" type="number" inputmode="decimal" step="0.1"></div></div>
+      <p id="cc-out" class="calc"></p>
+      <h3 style="margin-top:16px">Consommation et pompe doseuse</h3>
+      <p class="note">Calculée sur tes mesures des 28 derniers jours, en tenant compte de ce que dose ta pompe.</p>
+      <div id="consoRows"></div>
+    </div>
+    <div class="box" id="icp"><h3>Analyses ICP</h3>
+      <p class="note">Photo, capture d'écran ou PDF de ton résultat (Triton, ATI, Fauna Marin…) : l'IA lit toutes les valeurs et les explique.</p>
+      <label class="drop">📄 Importer une analyse ICP<input id="fileI" type="file" accept="image/*,.heic,.heif,application/pdf,.pdf"></label>
+      <div id="busyI"></div><div id="icpErr"></div><div id="icpOut"></div>
+    </div>
+    <div class="box" id="feedBox"><h3>Nourrissage</h3>
       <div id="feedSum"></div>
       <form id="feedF">
         <div class="kv"><div><label for="f-date">Date</label><input id="f-date" type="date"></div><div><label for="f-prod">Produit</label><input id="f-prod" list="prods" placeholder="ex. Granulés LPS"></div></div>
@@ -180,6 +228,11 @@ details.box summary{cursor:pointer;min-height:28px}
       <div class="kv"><div><label for="p-prod">Produit</label><input id="p-prod" placeholder="ex. AF Power Elixir"></div><div><label for="p-ml">mL par jour</label><input id="p-ml" type="number" inputmode="decimal" step="0.1"></div></div>
       <div class="row" style="margin-top:10px"><button type="button" id="p-save">Enregistrer le dosage</button><span class="note" id="p-info"></span></div>
       <div id="feedList"></div>
+    </div>
+    <div class="box" id="faune"><h3>Population</h3>
+      <div id="fauneList"></div>
+      <form id="fauneF"><div class="kv"><div><label for="fa-name">Animal</label><input id="fa-name" placeholder="ex. Amphiprion ocellaris, crevette nettoyeuse"></div><div><label for="fa-nb">Nombre</label><input id="fa-nb" type="number" inputmode="numeric" min="1" placeholder="1"></div></div>
+      <div class="row" style="margin-top:10px"><button class="pri" type="submit">Ajouter</button></div></form><div id="busyF"></div>
     </div>
     <div class="box"><h3>Plage idéale commune à tes coraux</h3><p class="note">Le croisement des plages de tous tes coraux : la zone où tout le monde est bien.</p><div id="common"></div></div>
     <div class="box"><h3>Évolution</h3><div class="chips" id="pchips"></div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="Courbe du paramètre"></svg></div><p class="note">Bande verte : plage commune à tes coraux. Points jaunes en bas : nourrissages.</p></div>
@@ -247,7 +300,7 @@ const src=id=>'/_blob/'+encodeURIComponent(id);
 const PH='<svg class="ph" viewBox="0 0 120 90"><rect width="120" height="90" fill="#0a3d52"/><path d="M60 80V40m0 14l-14-16m14 8l14-18" stroke="#ff7a6b" stroke-width="6" stroke-linecap="round"/></svg>';
 
 /* ---------- IA ---------- */
-const FICHE=`{"nom_commun":"nom courant en français ou nom commercial","nom_scientifique":"Genre espèce","categorie":"SPS|LPS|Corail mou|Zoanthus|Anémone|Autre","confiance":0-100,"alternatives":["autre possibilité"],"description":"1 à 2 phrases","difficulte":1-5,"croissance":"lente|moyenne|rapide","eclairage":{"par_min":nombre,"par_max":nombre,"conseil":"spectre, acclimatation"},"brassage":{"niveau":1-3 (1 faible, 2 modéré, 3 fort),"conseil":"type de flux"},"placement":{"zone":"bas|milieu|haut","conseil":"distances, voisins"},"alimentation":"phrase","parametres":{"temp":[min,max],"sal":[min,max] en densité ×1000 (ex. 1024),"kh":[min,max],"ca":[min,max],"mg":[min,max],"no3":[min,max],"po4":[min,max]},"conseils":["3 à 5 conseils concrets"],"attention":"agressivité, tentacules balayeurs, toxicité, ou chaîne vide"}`;
+const FICHE=`{"nom_commun":"nom courant en français ou nom commercial","nom_scientifique":"Genre espèce","categorie":"SPS|LPS|Corail mou|Zoanthus|Anémone|Autre","confiance":0-100,"alternatives":["autre possibilité"],"description":"1 à 2 phrases","difficulte":1-5,"croissance":"lente|moyenne|rapide","eclairage":{"par_min":nombre,"par_max":nombre,"conseil":"spectre, acclimatation"},"brassage":{"niveau":1-3 (1 faible, 2 modéré, 3 fort),"conseil":"type de flux"},"placement":{"zone":"bas|milieu|haut","conseil":"distances, voisins"},"alimentation":"phrase","parametres":{"temp":[min,max],"sal":[min,max] en densité ×1000 (ex. 1024),"kh":[min,max],"ca":[min,max],"mg":[min,max],"no3":[min,max],"po4":[min,max]},"conseils":["3 à 5 conseils concrets"],"attention":"agressivité, tentacules balayeurs, toxicité, ou chaîne vide","portee_cm":nombre (portée d'agression en cm : tentacules balayeurs, filaments mésentériques ; 0 si inoffensif),"envahissant":true|false}`;
 const PRE="Tu es un expert en aquariophilie récifale. Réponds en français, uniquement avec un objet JSON de cette forme exacte :\n"+FICHE+"\nLes plages de paramètres sont les valeurs idéales en aquarium pour ce corail. ";
 async function ask(prompt,images){
   S.ctl=new AbortController();
@@ -334,8 +387,9 @@ function renderDetail(){
   h+='<div class="box"><h3>Suivi et diagnostic</h3><p class="note">Ajoute une photo pour suivre sa croissance, ou demande à l\'IA de vérifier sa santé (blanchissement, polypes rétractés, nécrose, parasites…).</p><label class="drop">📷 Nouvelle photo<input id="fileJ" type="file" accept="image/*,.heic,.heif"></label><img id="prevJ" class="prev" alt="" hidden><label for="noteJ">Note</label><input id="noteJ" placeholder="ex. polypes bien sortis, nouvelle branche"><div class="row" style="margin-top:10px"><button class="pri" id="addJ">Ajouter au journal</button>'+(S.img?'<button class="sec" id="diagJ">Diagnostic santé IA</button>':'')+'</div><div id="busyJ"></div><div id="diagOut"></div></div>';
   const J=[...(c.journal||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id>a.id?1:-1));
   h+='<div class="box"><h3>Journal</h3>'+(J.length?'<ul class="tl">'+J.map(j=>'<li>'+(j.photo?'<img alt="" loading="lazy" src="'+src(j.photo)+'">':'<div></div>')+'<div><div class="d">'+fdate(j.date)+'</div>'+(j.note?'<div>'+esc(j.note)+'</div>':'')+(j.diag?diagHTML(j.diag):'')+'<button class="chip" data-del="'+esc(j.id)+'">Retirer</button></div></li>').join('')+'</ul>':'<p class="note">Aucune entrée pour l\'instant.</p>')+'</div>';
+  h+=compareHTML(c);
   h+='<div class="row"><button id="delC">Supprimer ce corail</button></div>';
-  el.innerHTML=h;bindDetail(c);
+  el.innerHTML=h;bindDetail(c);bindCompare(c);
 }
 function diagHTML(d){const cl=d.etat==='bon'?'ok':d.etat==='probleme'?'bad':'';const lbl={bon:'Bonne santé',surveiller:'À surveiller',probleme:'Problème'}[d.etat]||d.etat;
   const L=(t,a)=>Array.isArray(a)&&a.length?'<b>'+t+'</b><ul class="t">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
@@ -373,7 +427,7 @@ function series(k){return allMes().filter(m=>m[k]!=null&&m[k]!=='').map(m=>({d:m
 function common(){const out={};for(const[k]of PARAMS){let lo=-Infinity,hi=Infinity,n=0;for(const c of S.corals){const r=c.fiche?.parametres?.[k];if(Array.isArray(r)&&r.length===2&&isFinite(r[0])&&isFinite(r[1])){lo=Math.max(lo,+r[0]);hi=Math.min(hi,+r[1]);n++}}if(n)out[k]={lo,hi,n,conflict:lo>hi}}return out}
 const days=(a,b)=>Math.max(1,(Date.parse(b)-Date.parse(a))/864e5);
 function alerts(){
-  const A=[],t=S.tank;if(!t)return A;
+  const A=[...extraAlerts()],t=S.tank;if(!t)return A;
   for(const[k,l,u]of PARAMS){if(t[k]==null)continue;const v=t[k];
     const who=S.corals.filter(c=>{const r=c.fiche?.parametres?.[k];return Array.isArray(r)&&(v<+r[0]||v>+r[1])});
     if(who.length)A.push({lvl:'bad',k,t:l+' à '+fmt(v)+' '+u+' : hors plage pour '+who.map(c=>c.name).join(', ')});
@@ -383,10 +437,10 @@ function alerts(){
   return A;
 }
 function alertsHTML(A){return A.length?'<ul class="al">'+A.map(a=>'<li class="'+(a.lvl==='bad'?'':'warn')+'"><b>'+(a.lvl==='bad'?'⚠':'↯')+'</b><span>'+esc(a.t)+'</span></li>').join('')+'</ul>':S.tank&&S.corals.length?'<ul class="al"><li class="ok"><b>✓</b><span>Tous tes paramètres conviennent à tes coraux.</span></li></ul>':''}
-function renderBanner(){const A=alerts();$('#alertBanner').innerHTML=A.length?'<button class="banner" data-go="tank">⚠ '+A.length+' alerte'+(A.length>1?'s':'')+' sur ton bac : voir le détail</button>':''}
+function renderBanner(){const A=alerts(),O=overdue();$('#alertBanner').innerHTML=(A.length?'<button class="banner" data-go="tank">⚠ '+A.length+' alerte'+(A.length>1?'s':'')+' sur ton bac : voir le détail</button>':'')+(O.length?'<button class="banner todo" data-go="tank" data-sc="ent">🗓 À faire : '+esc(O.map(t=>t.name).join(', '))+'</button>':'')}
 $('#t-date').value=today();
 function renderTank(){
-  $('#alerts').innerHTML=alertsHTML(alerts());renderFeed();
+  $('#alerts').innerHTML=alertsHTML(alerts());renderFeed();renderEnt();renderChim();renderIcp();renderFaune();
   const C=common(),t=S.tank||{};
   $('#common').innerHTML=!Object.keys(C).length?'<p class="note">Ajoute des coraux avec leur fiche pour calculer cette plage.</p>':'<div class="scroll"><table><thead><tr><th>Paramètre</th><th class="n">Plage commune</th><th class="n">Dernière valeur</th></tr></thead><tbody>'+PARAMS.filter(([k])=>C[k]).map(([k,l,u])=>{const c=C[k],v=t[k];const st=v==null?'<span class="note">—</span>':(c.conflict||v<c.lo||v>c.hi)?'<span class="pill bad">'+fmt(v)+'</span>':'<span class="pill ok">'+fmt(v)+'</span>';
     return'<tr><td>'+l+'</td><td class="n">'+(c.conflict?'<span class="pill bad">incompatible</span>':fmt(c.lo)+'–'+fmt(c.hi)+' '+u)+'</td><td class="n">'+st+(t[k+'_d']?'<br><span class="note">'+fdate(t[k+'_d'])+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
@@ -431,7 +485,7 @@ $('#btnBilan').onclick=async()=>{
   const b=$('#btnBilan');b.disabled=true;busy($('#busyB'),"L'IA analyse ton bac…");$('#bilan').textContent='';
   const cor=S.corals.map(c=>{const p=c.fiche?.parametres||{};return'- '+c.name+' ('+(c.fiche?.nom_scientifique||'?')+', '+(c.fiche?.categorie||'?')+') plages: '+PARAMS.filter(([k])=>Array.isArray(p[k])).map(([k])=>k+' '+p[k][0]+'-'+p[k][1]).join(', ')+(c.par?' ; PAR mesuré '+c.par+' (idéal '+(c.fiche?.eclairage?.par_min??'?')+'-'+(c.fiche?.eclairage?.par_max??'?')+')':'')}).join('\n');
   const hist=allMes().slice(0,12).map(m=>m.date+': '+PARAMS.filter(([k])=>m[k]!=null&&m[k]!=='').map(([k])=>k+'='+m[k]).join(', ')+(m.note?' ('+m.note+')':'')).join('\n');
-  const prompt="Tu es un expert en aquariophilie récifale. Fais le bilan de mon bac en français, court et concret, en texte simple (pas de Markdown, pas de tableau), avec exactement ces parties, chacune avec des tirets :\nCORAUX OK\nCORAUX À RISQUE (avec la raison)\nPRIORITÉS (3 actions maximum, avec des corrections progressives et des valeurs chiffrées)\nTENDANCES (évolutions notables dans l'historique)\n\nUnités : temp °C, sal densité ×1000, kh dKH, ca/mg/no3/po4 mg/L.\n\nMes coraux :\n"+(cor||'aucun')+"\n\nDernières valeurs : "+(S.tank?PARAMS.filter(([k])=>S.tank[k]!=null).map(([k])=>k+'='+S.tank[k]+' ('+S.tank[k+'_d']+')').join(', '):'aucune')+"\n\nHistorique récent (du plus récent au plus ancien) :\n"+(hist||'aucun')+feedText()+lightText()+"\n\nAlertes détectées : "+(alerts().map(a=>a.t).join(' | ')||'aucune')+"\n\nDans TENDANCES, relie si pertinent les nourrissages et le dosage à l'évolution des NO3/PO4, et dis si la fréquence de nourrissage des LPS est adaptée.";
+  const prompt="Tu es un expert en aquariophilie récifale. Fais le bilan de mon bac en français, court et concret, en texte simple (pas de Markdown, pas de tableau), avec exactement ces parties, chacune avec des tirets :\nCORAUX OK\nCORAUX À RISQUE (avec la raison)\nPRIORITÉS (3 actions maximum, avec des corrections progressives et des valeurs chiffrées)\nTENDANCES (évolutions notables dans l'historique)\n\nUnités : temp °C, sal densité ×1000, kh dKH, ca/mg/no3/po4 mg/L.\n\nMes coraux :\n"+(cor||'aucun')+"\n\nDernières valeurs : "+(S.tank?PARAMS.filter(([k])=>S.tank[k]!=null).map(([k])=>k+'='+S.tank[k]+' ('+S.tank[k+'_d']+')').join(', '):'aucune')+"\n\nHistorique récent (du plus récent au plus ancien) :\n"+(hist||'aucun')+feedText()+lightText()+chimText()+icpText()+faunaText()+"\n\nAlertes détectées : "+(alerts().map(a=>a.t).join(' | ')||'aucune')+"\n\nDans TENDANCES, relie si pertinent les nourrissages et le dosage à l'évolution des NO3/PO4, et dis si la fréquence de nourrissage des LPS est adaptée.";
   S.ctl=new AbortController();let started=false;
   try{await S.sample(prompt,{signal:S.ctl.signal,onText:({text})=>{if(!started){started=true;busy($('#busyB'))}$('#bilan').textContent=text}})}
   catch(e){if(e?.text)$('#bilan').textContent=e.text;if(e?.code!=='cancelled')toast(errMsg(e))}
@@ -523,6 +577,7 @@ function drawTop(){
   for(const r of S.L.rocks){const sel=S.lv.sel?.t==='r'&&S.lv.sel.id===r.id;g.fillStyle='rgba(70,58,48,.62)';g.beginPath();g.ellipse(r.x,Y(r.y),r.w/2,r.d/2,0,0,7);g.fill();g.strokeStyle=sel?'#fff':'rgba(255,255,255,.35)';g.lineWidth=fs(sel?2.5:1);g.stroke();
     g.fillStyle='#fff';g.font='600 '+fs(12)+'px Figtree,sans-serif';g.textAlign='center';g.fillText(Math.round(r.h)+' cm',r.x,Y(r.y)+fs(4))}
   if(drag?.t==='new'){g.strokeStyle='#fff';g.lineWidth=fs(2);g.beginPath();g.ellipse((drag.x0+drag.x1)/2,Y((drag.y0+drag.y1)/2),Math.abs(drag.x1-drag.x0)/2,Math.abs(drag.y1-drag.y0)/2,0,0,7);g.stroke()}
+  for(const k of conflicts()){const a=S.L.pl[k.a.id],b=S.L.pl[k.b.id];g.strokeStyle=k.lvl==='bad'?'#ff5d4f':'#f6c445';g.lineWidth=fs(3);g.setLineDash([fs(6),fs(4)]);g.beginPath();g.moveTo(a.x,Y(a.y));g.lineTo(b.x,Y(b.y));g.stroke();g.setLineDash([])}
   for(const c of S.corals){const p=S.L.pl[c.id];if(!p)continue;const sel=S.lv.sel?.t==='c'&&S.lv.sel.id===c.id;
     g.beginPath();g.arc(p.x,Y(p.y),fs(sel?10:8),0,7);g.fillStyle=SCOL[lightState(c)];g.fill();g.strokeStyle=sel?'#0b2530':'#fff';g.lineWidth=fs(sel?3:2);g.stroke();
     g.font='600 '+fs(13)+'px Figtree,sans-serif';g.textAlign='center';g.lineWidth=fs(3);g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(c.name,p.x,Y(p.y)-fs(14));g.fillStyle='#fff';g.fillText(c.name,p.x,Y(p.y)-fs(14))}
@@ -611,7 +666,7 @@ function renderLight(){
   for(const b of document.querySelectorAll('#lmodes [data-m]'))b.setAttribute('aria-pressed',b.dataset.m===S.lv.mode);
   $('#lcorw').hidden=S.lv.mode!=='coral';$('#ldep').max=Hw();$('#ldep').value=S.lv.z;depLbl();
   $('#top').hidden=S.lv.view!=='top';$('#v3').hidden=S.lv.view!=='3d';
-  computeHeat();renderLtab();renderSel();renderAvis();renderSettings();
+  computeHeat();renderLtab();renderSel();renderAvis();renderSettings();renderVois();
   if(S.lv.view==='top')drawTop();else show3D();
 }
 new ResizeObserver(()=>{drawTop();if(T3)size3()}).observe($('#lstage'));
@@ -666,6 +721,207 @@ function tap3(e){
 }
 function lightText(){const P=S.L.prog;return"\n\nÉclairage : "+S.L.lights.length+" × Red Sea ReefLED 90, plateau bleu "+P.blue+" % / blanc "+P.white+" % pendant "+P.plateau+" h, rampes de "+P.ramp+" h. PAR estimés (modèle approximatif, ± 35 %) : "+(S.corals.map(c=>{const e=parEst(c.id);return e?c.name+' '+Math.round(e.par)+' (DLI '+e.dli.toFixed(1)+')':null}).filter(Boolean).join(', ')||'aucun corail placé')}
 
+/* ---------- utilitaires ---------- */
+const JSL={};function loadJs(u){return JSL[u]||=new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete JSL[u];ko()};document.head.append(s)})}
+const udoc=n=>S.db.doc('data/users/'+S.uid+'/'+n);
+const rcol=n=>S.db.doc('data/users/'+S.uid+'/reef').collection(n);
+const pill=(cls,t)=>'<span class="pill '+cls+'">'+esc(t)+'</span>';
+const notFocused=sel=>!$(sel).contains(document.activeElement);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(b)$('#'+b.dataset.sc)?.scrollIntoView({behavior:'smooth'})});
+
+/* ---------- entretien ---------- */
+const TASKS0=[['t-kh','Test KH',3,'kh'],['t-ca','Test calcium et magnésium',7,'ca'],['t-no3','Test nitrates et phosphates',7,'no3'],['t-sal','Contrôle de la salinité',7,'sal'],['t-ce',"Changement d'eau",14,''],['t-filt','Chaussette ou rouleau filtrant',4,''],['t-ecu',"Vider le godet de l'écumeur",7,''],['t-vit','Nettoyer les vitres',4,''],['t-pomp','Nettoyer les pompes',90,''],['t-cal','Étalonner sonde ou réfractomètre',30,'']];
+S.ent=null;
+const entTasks=()=>S.ent?.tasks||TASKS0.map(([id,name,every,auto])=>({id,name,every,auto,last:null}));
+function lastOf(t){let d=t.last||null;if(t.auto){const s=series(t.auto);if(s.length&&(!d||s[s.length-1].d>d))d=s[s.length-1].d}return d}
+function dueIn(t){const l=lastOf(t);if(!l)return null;return Math.round((Date.parse(l)+t.every*864e5-Date.parse(today()))/864e5)}
+const overdue=()=>entTasks().filter(t=>{const d=dueIn(t);return d!=null&&d<=0});
+function saveEnt(tasks){S.ent={tasks};renderEnt();renderBanner();if(S.db&&S.uid)udoc('entretien').set({tasks:clone(tasks)}).catch(()=>toast("Échec de l'enregistrement"))}
+function renderEnt(){
+  const T=[...entTasks()].sort((a,b)=>(dueIn(a)??1e4)-(dueIn(b)??1e4));
+  $('#entList').innerHTML='<ul class="tl">'+T.map(t=>{const d=dueIn(t),l=lastOf(t);
+    return'<li class="trow"><div><b>'+esc(t.name)+'</b><div class="note">Tous les '+esc(t.every)+' j · '+(l?'fait '+esc(ago(l)):'jamais noté')+(t.auto?' · se met à jour avec tes mesures':'')+'</div></div><div class="row tact">'+(d==null?pill('','à noter'):pill(d<0?'bad':d===0?'':'ok',d<0?'en retard de '+(-d)+' j':d===0?"aujourd'hui":'dans '+d+' j'))+'<button type="button" class="chip" data-ed="'+esc(t.id)+'">Fait</button><button type="button" class="chip" data-ex="'+esc(t.id)+'" aria-label="Supprimer la tâche">✕</button></div></li>'}).join('')+'</ul>';
+}
+$('#entList').onclick=e=>{const T=clone(entTasks()),d=e.target.closest('[data-ed]'),x=e.target.closest('[data-ex]');
+  if(d){const t=T.find(t=>t.id===d.dataset.ed);t.last=today();saveEnt(T);toast('Noté : '+t.name)}
+  if(x){if(!x.dataset.arm){x.dataset.arm=1;x.textContent='Suppr. ?';return}saveEnt(T.filter(t=>t.id!==x.dataset.ex))}};
+$('#e-add').onclick=()=>{const name=$('#e-name').value.trim(),every=Math.round(+$('#e-every').value);if(!name||!(every>0)){toast('Indique la tâche et sa fréquence');return}
+  const T=clone(entTasks()),ex=T.find(t=>t.name.toLowerCase()===name.toLowerCase());if(ex)ex.every=every;else T.push({id:'t'+Date.now(),name,every,auto:'',last:null});
+  $('#e-name').value='';$('#e-every').value='';saveEnt(T);toast(ex?'Fréquence modifiée':'Tâche ajoutée')};
+
+/* ---------- chimie : produits, correction, consommation ---------- */
+/* hausse obtenue avec 1 g de poudre dans 1 L (dKH ou mg/L), calculée depuis les masses molaires */
+const POUDRES={bicar:{n:'Bicarbonate de sodium (NaHCO₃)',p:'kh',k:33.4},carb:{n:'Carbonate de sodium (Na₂CO₃)',p:'kh',k:52.9},cacl:{n:'Chlorure de calcium dihydraté (CaCl₂·2H₂O)',p:'ca',k:272.6},mgcl:{n:'Chlorure de magnésium hexahydraté (MgCl₂·6H₂O)',p:'mg',k:119.6},mgso:{n:'Sulfate de magnésium heptahydraté (MgSO₄·7H₂O)',p:'mg',k:98.6}};
+const MAXD={kh:0.5,ca:20,mg:50},CHP=['kh','ca','mg'],TGT0={kh:8.5,ca:430,mg:1350};
+S.chim=null;
+const CH=()=>({volume:230,products:[],pumps:{},...(S.chim||{})});
+function strength(pr){if(!pr)return 0;if(pr.type==='label')return pr.x>0&&pr.z>0?pr.y*pr.z/pr.x:0;const w=POUDRES[pr.pw];if(!w)return 0;return pr.type==='maison'?w.k*(+pr.gpl||0)/1000:w.k}
+const unitOf=pr=>pr?.type==='poudre'?'g':'mL';
+function saveChim(c){S.chim=c;if(S.db&&S.uid)udoc('chimie').set(clone(c)).catch(()=>toast("Échec de l'enregistrement"))}
+function target(p){const c=common()[p];return c&&!c.conflict?+((c.lo+c.hi)/2).toFixed(p==='kh'?1:0):TGT0[p]}
+function slope(p){const s=series(p).filter(x=>Date.parse(today())-Date.parse(x.d)<=28*864e5);if(s.length<2)return null;const t0=Date.parse(s[0].d),X=s.map(x=>(Date.parse(x.d)-t0)/864e5),Y=s.map(x=>x.v),span=X[X.length-1];if(span<3)return null;
+  const mx=X.reduce((a,b)=>a+b)/X.length,my=Y.reduce((a,b)=>a+b)/Y.length;let n=0,d=0;X.forEach((x,i)=>{n+=(x-mx)*(Y[i]-my);d+=(x-mx)**2});return{sl:n/d,n:s.length,span:Math.round(span)}}
+function conso(p){const c=CH(),pump=c.pumps[p]||{},pr=c.products.find(x=>x.id===pump.pid),k=strength(pr),dose=pr&&pump.ml?pump.ml*k/c.volume:0,s=slope(p);return{c,pump,pr,k,dose,s,cons:s?dose-s.sl:null}}
+function prDesc(pr){const k=strength(pr),V=CH().volume,u=LBL[pr.param][1];return'1 '+unitOf(pr)+' → +'+fmt(k/V)+' '+u+' dans ton bac ('+V+' L)'}
+function renderChim(){
+  const c=CH();if(notFocused('#ch-vol'))$('#ch-vol').value=c.volume;
+  $('#prodList').innerHTML=c.products.length?'<ul class="tl">'+c.products.map(pr=>'<li class="trow"><div><b>'+esc(pr.name)+'</b> '+pill('',LBL[pr.param][0])+'<div class="note">'+esc(prDesc(pr))+'</div></div><div class="row tact"><button type="button" class="chip" data-dp="'+esc(pr.id)+'">✕</button></div></li>').join('')+'</ul>':'<p class="note">Ajoute les produits que tu utilises (KH, calcium, magnésium) pour les calculs.</p>';
+  if(notFocused('#pr-f'))prFields();
+  const cp=$('#cc-param').value,sel=$('#cc-prod').value;
+  $('#cc-prod').innerHTML=c.products.filter(p=>p.param===cp).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')||'<option value="">Ajoute d\'abord un produit pour ce paramètre</option>';
+  if(sel)$('#cc-prod').value=sel;
+  if(notFocused('#cc-cur')&&S.tank?.[cp]!=null&&!$('#cc-cur').dataset.touched)$('#cc-cur').value=S.tank[cp];
+  if(notFocused('#cc-tgt')&&!$('#cc-tgt').dataset.touched)$('#cc-tgt').value=target(cp);
+  calcCorr();
+  if(notFocused('#consoRows'))$('#consoRows').innerHTML=CHP.map(p=>{const pump=c.pumps[p]||{};return'<div class="box" style="margin:10px 0"><h3>'+LBL[p][0]+'</h3><div class="kv"><div><label for="pp-'+p+'">Produit dans la pompe</label><select id="pp-'+p+'" data-pp="'+p+'"><option value="">Aucun</option>'+c.products.filter(x=>x.param===p).map(x=>'<option value="'+esc(x.id)+'"'+(x.id===pump.pid?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div><div><label for="pm-'+p+'">mL par jour</label><input id="pm-'+p+'" data-pm="'+p+'" type="number" inputmode="decimal" step="0.1" value="'+esc(pump.ml??'')+'"></div></div><div class="note" id="co-'+p+'"></div></div>'}).join('');
+  for(const p of CHP)$('#co-'+p).innerHTML=consoHTML(p);
+}
+function consoHTML(p){const r=conso(p),u=LBL[p][1];if(!r.s)return'Il faut au moins 2 mesures sur 3 jours ou plus (28 derniers jours) pour calculer la consommation.';
+  let h='Consommation estimée : <b>'+fmt(r.cons)+' '+u+'/jour</b> (sur '+r.s.n+' mesures, '+r.s.span+' j'+(r.dose?', dosage compris':'')+').';
+  if(r.cons<0)h+=' Le paramètre monte : ton dosage dépasse la consommation.';
+  const cur=S.tank?.[p],tg=target(p);
+  if(r.pr&&r.k>0&&cur!=null){const need=Math.max(0,r.cons+Math.max(-MAXD[p]/2,Math.min(MAXD[p]/2,(tg-cur)/7))),ml=need*r.c.volume/r.k;
+    h+='<br>Réglage conseillé de la pompe : <b>'+fmt(Math.round(ml*10)/10)+' mL/jour</b>'+(r.pump.ml?' (actuel '+fmt(r.pump.ml)+')':'')+' pour viser '+fmt(tg)+' '+u+' en douceur. Change le réglage de 10 à 20 % maximum à la fois, puis reteste.'}
+  else if(!r.pr)h+='<br>Choisis le produit de ta pompe pour obtenir le réglage conseillé.';
+  if(p==='ca'){const k=conso('kh');if(k.cons>0.05&&r.cons>0){const ra=r.cons/k.cons;h+='<br>Rapport Ca/KH consommé : '+fmt(ra.toFixed(1))+' (attendu ≈ 7)'+(ra<4||ra>11?' : écart important, vérifie tes tests et tes produits.':'.')}}
+  return h}
+function calcCorr(){
+  const p=$('#cc-param').value,u=LBL[p][1],cur=+String($('#cc-cur').value).replace(',','.'),tg=+String($('#cc-tgt').value).replace(',','.'),pr=CH().products.find(x=>x.id===$('#cc-prod').value),k=strength(pr),V=CH().volume,o=$('#cc-out');
+  if(!$('#cc-cur').value||!$('#cc-tgt').value){o.textContent='Indique la valeur actuelle et la cible.';return}
+  const d=tg-cur;if(d<=0){o.innerHTML=d===0?'Tu es déjà à la cible.':'Pour <b>baisser</b> : réduis ou arrête le dosage, la consommation des coraux fera baisser la valeur. Pour aller plus vite : changements d\'eau avec un sel moins concentré.';return}
+  if(!pr||!k){o.textContent='Choisis un produit pour ce paramètre (ajoute-le dans « Mes produits »).';return}
+  const tot=d*V/k,n=Math.max(1,Math.ceil(d/MAXD[p]-1e-9)),un=unitOf(pr);
+  o.innerHTML='Il faut <b>'+fmt(Math.round(tot*10)/10)+' '+un+'</b> de '+esc(pr.name)+' au total, soit <b>'+fmt(Math.round(tot/n*10)/10)+' '+un+' par jour pendant '+n+' jour'+(n>1?'s':'')+'</b> (maximum conseillé : +'+fmt(MAXD[p])+' '+u+' par jour), en plus de ton dosage habituel.'+(pr.type==='poudre'?' Dissous la poudre dans de l\'eau osmosée et verse-la lentement dans une zone de fort brassage.':'')+' Reteste avant la dernière dose.'}
+function prFields(){const t=$('#pr-type').value,p=$('#pr-param').value,pw=Object.entries(POUDRES).filter(([,v])=>v.p===p).map(([k,v])=>'<option value="'+k+'">'+esc(v.n)+'</option>').join(''),u=LBL[p][1];
+  $('#pr-f').innerHTML=t==='label'?'<p class="note">Recopie la notice, par exemple « 10 mL augmentent de 0,5 dKH dans 100 L ».</p><div class="kv"><div><label for="pr-x">Quantité (mL)</label><input id="pr-x" type="number" inputmode="decimal"></div><div><label for="pr-y">Augmente de ('+esc(u)+')</label><input id="pr-y" type="number" inputmode="decimal"></div><div><label for="pr-z">Dans (L)</label><input id="pr-z" type="number" inputmode="decimal"></div></div>'
+  :'<label for="pr-pw">Poudre</label><select id="pr-pw">'+pw+'</select>'+(t==='maison'?'<label for="pr-gpl">Grammes de poudre par litre de solution</label><input id="pr-gpl" type="number" inputmode="decimal" placeholder="ex. 80">':'')}
+$('#pr-type').onchange=$('#pr-param').onchange=prFields;
+$('#pr-add').onclick=()=>{const c=clone(CH()),t=$('#pr-type').value,n=id=>+String($('#'+id)?.value||'').replace(',','.'),pr={id:'p'+Date.now(),name:$('#pr-name').value.trim(),param:$('#pr-param').value,type:t};
+  if(t==='label'){pr.x=n('pr-x');pr.y=n('pr-y');pr.z=n('pr-z')}else{pr.pw=$('#pr-pw').value;if(t==='maison')pr.gpl=n('pr-gpl')}
+  if(!pr.name)pr.name=t==='label'?'Produit':POUDRES[pr.pw].n.split(' (')[0]+(t==='maison'?' (solution)':'');
+  if(!(strength(pr)>0)){toast('Complète les quantités du produit');return}
+  c.products.push(pr);saveChim(c);$('#pr-name').value='';prFields();renderChim();toast('Produit ajouté')};
+$('#prodList').onclick=e=>{const b=e.target.closest('[data-dp]');if(!b)return;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Suppr. ?';return}const c=clone(CH());c.products=c.products.filter(p=>p.id!==b.dataset.dp);saveChim(c);renderChim()};
+$('#ch-vol').onchange=e=>{const v=+e.target.value;if(v>0){const c=clone(CH());c.volume=v;saveChim(c);renderChim()}};
+$('#cc-param').onchange=()=>{delete $('#cc-cur').dataset.touched;delete $('#cc-tgt').dataset.touched;$('#cc-cur').value=S.tank?.[$('#cc-param').value]??'';$('#cc-tgt').value=target($('#cc-param').value);renderChim()};
+for(const id of['cc-cur','cc-tgt'])$('#'+id).oninput=e=>{e.target.dataset.touched=1;calcCorr()};
+$('#cc-prod').onchange=calcCorr;
+$('#consoRows').onchange=e=>{const p=e.target.dataset.pp||e.target.dataset.pm;if(!p)return;const c=clone(CH());c.pumps[p]={pid:$('#pp-'+p).value,ml:$('#pm-'+p).value===''?null:+String($('#pm-'+p).value).replace(',','.')};saveChim(c);$('#co-'+p).innerHTML=consoHTML(p);if(p==='kh')$('#co-ca').innerHTML=consoHTML('ca')};
+function chimText(){return"\n\nConsommation estimée : "+(CHP.map(p=>{const r=conso(p);return r.cons!=null?p+' '+fmt(r.cons)+'/jour'+(r.pr&&r.pump.ml?' (pompe '+r.pump.ml+' mL/j de '+r.pr.name+')':''):null}).filter(Boolean).join(', ')||'pas assez de mesures')+". Volume d'eau : "+CH().volume+" L."}
+
+/* ---------- analyses ICP ---------- */
+S.icp=[];S.icpOpen=null;
+async function pdfImgs(file,max){const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await loadJs(B+'pdf.min.js');await loadJs(B+'pdf.worker.min.js');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';
+  const doc=await lib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,out=[];
+  for(let i=1;i<=Math.min(doc.numPages,max);i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:1.6}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:g,viewport:vp}).promise;out.push(await new Promise(r=>c.toBlob(r,'image/jpeg',0.9)))}
+  return out}
+const ICPQ='Voici un résultat d\'analyse ICP d\'eau d\'aquarium récifal (une ou plusieurs pages). Extrais TOUTES les valeurs mesurées, sans en inventer. Réponds en français, uniquement en JSON : {"date":"AAAA-MM-JJ ou chaîne vide","labo":"nom du laboratoire","valeurs":[{"nom":"Iode","symbole":"I","valeur":nombre,"unite":"µg/L","statut":"bas|ok|haut|inconnu","commentaire":"très court"}],"principaux":{"kh":dKH ou null,"ca":mg/L ou null,"mg":mg/L ou null,"no3":mg/L de nitrate ou null,"po4":mg/L de phosphate ou null},"resume":"2 phrases","actions":["corrections concrètes et progressives, par priorité, 5 maximum"]}. Pour po4 : si le labo donne le phosphore (P), multiplie par 3,066 et convertis en mg/L. Pour no3 : si le labo donne l\'azote nitrique (NO3-N), multiplie par 4,43. Mes coraux : ';
+$('#fileI').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!S.img){toast("L'IA ne peut pas lire d'images ici");return}if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const lim=await S.sample.limits().catch(()=>null),max=Math.max(1,Math.min(3,lim?.images?.maxCount||1)),bx=$('#busyI');$('#icpErr').innerHTML='';
+  let imgs;busy(bx,'Lecture du document…');
+  try{imgs=(f.type==='application/pdf'||/\.pdf$/i.test(f.name))?await pdfImgs(f,max):[await prep(f,bx)]}catch{busy(bx);$('#icpErr').innerHTML='<p class="warn">Ce fichier n\'a pas pu être ouvert. Essaie une capture d\'écran du résultat.</p>';return}
+  busy(bx,"L'IA lit ton analyse ICP…");
+  try{const r=await ask(ICPQ+(S.corals.map(c=>c.name+' ('+(c.fiche?.categorie||'?')+')').join(', ')||'aucun'),imgs);
+    if(!Array.isArray(r?.valeurs)||!r.valeurs.length)throw{code:'invalid_json'};
+    const id='i'+Date.now();await rcol('icp').doc(id).set({date:/^\d{4}-\d\d-\d\d$/.test(r.date||'')?r.date:today(),labo:String(r.labo||''),valeurs:r.valeurs.slice(0,80),principaux:r.principaux||{},resume:String(r.resume||''),actions:Array.isArray(r.actions)?r.actions.slice(0,6):[],created:Date.now()});S.icpOpen=id;toast('Analyse ICP enregistrée')}
+  catch(err){$('#icpErr').innerHTML='<p class="warn">'+esc(errMsg(err))+'</p>'}finally{busy(bx)}};
+function renderIcp(){
+  const L=[...S.icp].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));if(!L.length){$('#icpOut').innerHTML='<p class="note">Aucune analyse pour l\'instant.</p>';return}
+  const cur=L.find(x=>x.id===S.icpOpen)||L[0],P=cur.principaux||{},has=PARAMS.some(([k])=>P[k]!=null&&isFinite(P[k]));
+  const st={bas:['bad','bas'],haut:['bad','haut'],ok:['ok','ok']};
+  $('#icpOut').innerHTML=(L.length>1?'<div class="chips">'+L.map(x=>'<button type="button" class="chip" data-io="'+esc(x.id)+'" aria-pressed="'+(x===cur)+'">'+fdate(x.date)+'</button>').join('')+'</div>':'')+
+  '<h3>'+fdate(cur.date)+(cur.labo?' · '+esc(cur.labo):'')+'</h3><p>'+esc(cur.resume)+'</p>'+(cur.actions?.length?'<b>Que faire</b><ul class="t">'+cur.actions.map(a=>'<li>'+esc(a)+'</li>').join('')+'</ul>':'')+
+  '<div class="scroll"><table class="stack"><thead><tr><th>Élément</th><th class="n">Valeur</th><th>État</th></tr></thead><tbody>'+[...cur.valeurs].sort((a,b)=>(a.statut==='ok')-(b.statut==='ok')).map(v=>{const s=st[v.statut]||['','?'];return'<tr><td>'+esc(v.nom)+(v.symbole?' ('+esc(v.symbole)+')':'')+(v.commentaire?'<div class="note">'+esc(v.commentaire)+'</div>':'')+'</td><td class="n">'+esc(v.valeur)+' '+esc(v.unite||'')+'</td><td>'+pill(s[0],s[1])+'</td></tr>'}).join('')+'</tbody></table></div>'+
+  '<div class="row" style="margin-top:10px">'+(has?'<button type="button" id="icpAdd">Ajouter KH, Ca, Mg, NO3, PO4 à mes mesures</button>':'')+'<button type="button" id="icpDel" data-id="'+esc(cur.id)+'">Supprimer</button></div>';
+  if(has)$('#icpAdd').onclick=async()=>{const m={date:cur.date,note:'ICP'+(cur.labo?' '+cur.labo:''),created:Date.now()};for(const[k]of PARAMS)m[k]=P[k]!=null&&isFinite(P[k])?+P[k]:null;try{await mesRef().doc('m'+Date.now()).set(m);toast('Ajouté à tes mesures')}catch{toast("Échec de l'enregistrement")}};
+  const d=$('#icpDel');d.onclick=async()=>{if(!d.dataset.arm){d.dataset.arm=1;d.textContent='Confirmer la suppression';return}try{await rcol('icp').doc(d.dataset.id).delete();S.icpOpen=null}catch{toast('Échec')}};
+}
+$('#icpOut').onclick=e=>{const b=e.target.closest('[data-io]');if(b){S.icpOpen=b.dataset.io;renderIcp()}};
+function icpText(){const L=[...S.icp].sort((a,b)=>(b.date||'').localeCompare(a.date||''));if(!L.length)return'';const c=L[0];return"\n\nDernière analyse ICP ("+c.date+") : "+c.resume+" Hors norme : "+(c.valeurs.filter(v=>v.statut==='bas'||v.statut==='haut').map(v=>v.nom+' '+v.valeur+' '+(v.unite||'')+' ('+v.statut+')').join(', ')||'rien')}
+
+/* ---------- population ---------- */
+S.faune=[];
+const CATS_C=['SPS','LPS','Corail mou','Zoanthus','Anémone'];
+$('#fauneF').onsubmit=async e=>{e.preventDefault();if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const name=$('#fa-name').value.trim(),nb=Math.max(1,Math.round(+$('#fa-nb').value||1));if(!name){toast("Indique le nom de l'animal");return}
+  const btn=e.submitter;if(btn)btn.disabled=true;let info=null;
+  if(S.sample){busy($('#busyF'),"L'IA prépare sa fiche…");try{info=await ask('Tu es un expert en aquariophilie récifale. Pour l\'animal « '+name.replace(/[«»"]/g,"'").slice(0,80)+' » maintenu dans un aquarium récifal, réponds en français, uniquement en JSON : {"nom_commun":"","nom_scientifique":"","type":"poisson|crevette|crabe|escargot|ermite|étoile|oursin|autre","reef_safe":"oui|prudence|non","menace":["catégories de coraux qu\'il peut manger ou abîmer, parmi SPS, LPS, Corail mou, Zoanthus, Anémone"],"risques":"1 phrase","taille_adulte_cm":nombre,"volume_min_L":nombre,"conseils":"1 phrase"}')}catch(err){toast(errMsg(err))}}
+  try{await rcol('faune').doc('a'+Date.now()).set({name,nb,info,created:Date.now()});$('#fa-name').value='';$('#fa-nb').value='';toast('Ajouté à ta population')}catch{toast("Échec de l'enregistrement")}finally{busy($('#busyF'));if(btn)btn.disabled=false}};
+function preyOf(a){const m=Array.isArray(a.info?.menace)?a.info.menace:[];if(a.info?.reef_safe==='oui'||!m.length)return[];return S.corals.filter(c=>m.includes(c.fiche?.categorie))}
+function renderFaune(){
+  const V=CH().volume,L=[...S.faune].sort((a,b)=>(a.created||0)-(b.created||0));
+  $('#fauneList').innerHTML=L.length?'<ul class="tl">'+L.map(a=>{const i=a.info||{},pr=preyOf(a),rs={oui:['ok','Reef safe'],prudence:['','Avec prudence'],non:['bad','Pas reef safe']}[i.reef_safe];
+    return'<li class="trow"><div><b>'+esc(a.name)+(a.nb>1?' × '+esc(a.nb):'')+'</b> '+(rs?pill(rs[0],rs[1]):'')+(i.nom_scientifique?'<div class="sci">'+esc(i.nom_scientifique)+'</div>':'')+(i.risques?'<div class="note">'+esc(i.risques)+'</div>':'')+(pr.length?'<div class="warn" style="margin-top:6px">Peut s\'attaquer à : '+esc(pr.map(c=>c.name).join(', '))+'</div>':'')+(+i.volume_min_L>V?'<div class="warn" style="margin-top:6px">Volume conseillé : '+esc(i.volume_min_L)+' L minimum (ton bac : '+V+' L)</div>':'')+'</div><div class="row tact"><button type="button" class="chip" data-df="'+esc(a.id)+'">✕</button></div></li>'}).join('')+'</ul>':'<p class="note">Ajoute tes poissons, crevettes, escargots… pour vérifier leur compatibilité avec tes coraux.</p>'}
+$('#fauneList').onclick=async e=>{const b=e.target.closest('[data-df]');if(!b)return;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Suppr. ?';return}try{await rcol('faune').doc(b.dataset.df).delete()}catch{toast('Échec')}};
+function faunaText(){return"\n\nPopulation : "+(S.faune.map(a=>a.name+(a.nb>1?' ×'+a.nb:'')+(a.info?.reef_safe?' (reef safe : '+a.info.reef_safe+')':'')).join(', ')||'non renseignée')+". Entretien en retard : "+(overdue().map(t=>t.name).join(', ')||'rien')}
+
+/* ---------- voisinage ---------- */
+function agrOf(c){if(c.agr)return c.agr;const f=c.fiche;return f&&f.portee_cm!=null?{portee_cm:+f.portee_cm||0,envahissant:!!f.envahissant}:null}
+function conflicts(){const out=[],P=S.corals.filter(c=>S.L.pl[c.id]);
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j],pa=S.L.pl[a.id],pb=S.L.pl[b.id],d=Math.hypot(pa.x-pb.x,pa.y-pb.y,pa.z-pb.z);
+    for(const[x,y]of[[a,b],[b,a]]){const X=agrOf(x)||{},r=+X.portee_cm||0;
+      if(r>0&&d<r+3)out.push({lvl:'bad',a:x,b:y,t:x.name+' peut piquer '+y.name+' (portée ≈ '+Math.round(r)+' cm, distance ≈ '+Math.round(d)+' cm)'});
+      else if(X.envahissant&&d<20)out.push({lvl:'warn',a:x,b:y,t:x.name+' est envahissant et s\'étale vers '+y.name+' ('+Math.round(d)+' cm) : surveille et taille'})}}
+  return out}
+function extraAlerts(){const A=[];for(const k of conflicts())A.push({lvl:k.lvl,t:'Voisinage : '+k.t});for(const a of S.faune){const p=preyOf(a);if(p.length)A.push({lvl:'warn',t:'Population : '+a.name+' peut s\'attaquer à '+p.map(c=>c.name).join(', ')})}return A}
+function renderVois(){const K=conflicts(),unk=S.corals.filter(c=>S.L.pl[c.id]&&!agrOf(c));
+  $('#vois').innerHTML=(K.length?'<ul class="al">'+K.map(k=>'<li class="'+(k.lvl==='bad'?'':'warn')+'"><b>'+(k.lvl==='bad'?'⚠':'↯')+'</b><span>'+esc(k.t)+'</span></li>').join('')+'</ul>':'<p class="note">Aucun conflit de voisinage détecté entre tes coraux placés.</p>')+(unk.length?'<p class="note">Agressivité inconnue pour : '+esc(unk.map(c=>c.name).join(', '))+'. Lance l\'analyse IA.</p>':'')}
+$('#btnAgr').onclick=async()=>{if(!S.sample){toast("L'IA n'est pas disponible ici");return}if(!S.corals.length){toast('Ajoute d\'abord tes coraux');return}
+  const b=$('#btnAgr');b.disabled=true;busy($('#busyAgr'),"L'IA évalue l'agressivité de tes coraux…");
+  try{const r=await ask('Tu es un expert en aquariophilie récifale. Pour chacun de ces coraux, donne sa portée d\'agression en cm (tentacules balayeurs, filaments mésentériques, toxines ; 0 si inoffensif) et s\'il est envahissant (s\'étale sur la roche). Réponds uniquement en JSON : [{"id":"identifiant donné","portee_cm":nombre,"envahissant":true|false,"note":"très court"}]. Coraux :\n'+S.corals.map(c=>c.id+' : '+c.name+' ('+(c.fiche?.nom_scientifique||'?')+', '+(c.fiche?.categorie||'?')+')').join('\n'));
+    if(!Array.isArray(r))throw{code:'invalid_json'};let n=0;
+    for(const x of r){const c=S.corals.find(c=>c.id===String(x.id));if(!c)continue;await saveCoral(c,{agr:{portee_cm:Math.max(0,+x.portee_cm||0),envahissant:!!x.envahissant,note:String(x.note||'')}});n++}
+    toast(n+' corail'+(n>1?'x analysés':' analysé'))}
+  catch(e){toast(errMsg(e))}finally{b.disabled=false;busy($('#busyAgr'))}};
+
+/* ---------- comparer deux photos ---------- */
+function compareHTML(c){const P=(c.journal||[]).filter(j=>j.photo).sort((a,b)=>(a.date||'').localeCompare(b.date||''));if(P.length<2)return'';
+  const o=sel=>P.map((j,i)=>'<option value="'+esc(j.photo)+'"'+(i===sel?' selected':'')+'>'+fdate(j.date)+(j.note?' · '+esc(j.note.slice(0,24)):'')+'</option>').join('');
+  return'<div class="box"><h3>Comparer deux photos</h3><div class="kv"><div><label for="cmpA">Avant</label><select id="cmpA">'+o(0)+'</select></div><div><label for="cmpB">Après</label><select id="cmpB">'+o(P.length-1)+'</select></div></div><div class="cmp"><img id="cmpIA" alt="Avant"><img id="cmpIB" alt="Après"></div>'+(S.img?'<div class="row" style="margin-top:10px"><button type="button" class="sec" id="cmpGo">Analyser l\'évolution (IA)</button></div>':'')+'<div id="busyC"></div><div id="cmpOut"></div></div>'}
+function bindCompare(c){const a=$('#cmpA'),b=$('#cmpB');if(!a)return;const up=()=>{$('#cmpIA').src=src(a.value);$('#cmpIB').src=src(b.value)};a.onchange=b.onchange=up;up();
+  const g=$('#cmpGo');if(g)g.onclick=async()=>{g.disabled=true;busy($('#busyC'),"L'IA compare les deux photos…");
+    try{const bl=await Promise.all([a.value,b.value].map(id=>fetch(src(id)).then(r=>{if(!r.ok)throw{code:'image_rejected'};return r.blob()})));
+      const r=await ask('Tu es un expert en aquariophilie récifale. Première image : mon corail "'+c.name.replace(/"/g,"'")+'" le '+a.selectedOptions[0].text+'. Deuxième image : le même corail le '+b.selectedOptions[0].text+'. Compare-les (croissance, couleur, extension des polypes, tissu). Tiens compte des différences d\'éclairage ou de cadrage entre les photos. Réponds en français, uniquement en JSON : {"etat":"bon|surveiller|probleme","resume":"1 à 2 phrases","observations":["..."],"causes":["si évolution négative"],"actions":["..."]}',bl);
+      $('#cmpOut').innerHTML=diagHTML(r)}
+    catch(e){$('#cmpOut').innerHTML='<p class="warn">'+esc(errMsg(e))+'</p>'}finally{g.disabled=false;busy($('#busyC'))}}}
+
+/* ---------- avant d'acheter ---------- */
+let fileB=null;S.buy=null;
+$('#addModes').onclick=e=>{const b=e.target.closest('[data-am]');if(!b)return;for(const x of document.querySelectorAll('#addModes [data-am]'))x.setAttribute('aria-pressed',x===b);$('#am-add').hidden=b.dataset.am!=='add';$('#am-buy').hidden=b.dataset.am!=='buy'};
+$('#fileB').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#buyOut').innerHTML='';try{fileB=await prep(f,$('#busyBuy'))}catch{fileB=null;$('#buyOut').innerHTML='<p class="warn">'+esc(BADPHOTO)+'</p>';return}const p=$('#prevB');p.src=URL.createObjectURL(fileB);p.hidden=false};
+function suitZone(lo,hi){const T=S.L.tank;let n=0,ok=0,best=null;const cells=[];
+  for(let x=1.5;x<T.L;x+=3)for(let y=1.5;y<T.W;y+=3){const g=ground(x,y),v=parAt(x,y,g.z,true,g.rk),good=v>=lo&&v<=hi;n++;cells.push([x,y,good]);if(good){ok++;const md=Math.min(30,...S.corals.map(c=>S.L.pl[c.id]).filter(Boolean).map(p=>Math.hypot(p.x-x,p.y-y))),sc=-Math.abs(v-(lo+hi)/2)+0.5*md;if(!best||sc>best.sc)best={x,y,z:g.z,v,sc}}}
+  return{frac:ok/n,best,cells}}
+function drawSuit(cv,z){const T=S.L.tank,W=cv.parentElement.clientWidth,s=W/T.L,dpr=devicePixelRatio||1;cv.style.width=W+'px';cv.style.height=T.W*s+'px';cv.width=W*dpr;cv.height=T.W*s*dpr;const g=cv.getContext('2d');g.setTransform(dpr*s,0,0,dpr*s,0,0);const Y=y=>T.W-y;
+  g.fillStyle='#0b1e2a';g.fillRect(0,0,T.L,T.W);for(const r of S.L.rocks){g.fillStyle='rgba(138,127,114,.7)';g.beginPath();g.ellipse(r.x,Y(r.y),r.w/2,r.d/2,0,0,7);g.fill()}
+  g.fillStyle='rgba(20,145,111,.65)';for(const[x,y,ok]of z.cells)if(ok)g.fillRect(x-1.5,Y(y)-1.5,3,3);
+  for(const c of S.corals){const p=S.L.pl[c.id];if(p){g.fillStyle='#fff';g.beginPath();g.arc(p.x,Y(p.y),1.6,0,7);g.fill()}}
+  if(z.best){g.strokeStyle='#ff5d4f';g.lineWidth=1;g.beginPath();g.arc(z.best.x,Y(z.best.y),3.5,0,7);g.stroke();g.fillStyle='#ff5d4f';g.beginPath();g.arc(z.best.x,Y(z.best.y),1.3,0,7);g.fill()}}
+function buyCheck(f){const R=[];let sc=0;const p=f.parametres||{},t=S.tank;
+  if(t){const gp=PARAMS.filter(([k])=>Array.isArray(p[k])&&t[k]!=null&&(t[k]<+p[k][0]||t[k]>+p[k][1]));for(const[k,l,u]of gp)R.push(['bad',l+' : ton bac est à '+fmt(t[k])+' '+u+', il lui faut '+p[k][0]+'–'+p[k][1]+'.']);if(gp.length)sc=Math.max(sc,gp.length>=2?2:1);if(!gp.length)R.push(['ok','Tes paramètres d\'eau lui conviennent.'])}
+  else R.push(['warn','Pas encore de mesures d\'eau : paramètres non vérifiés.']);
+  const e=f.eclairage||{};let z=null;
+  if(e.par_min!=null){z=suitZone(+e.par_min,+e.par_max);if(!z.frac){R.push(['bad','Aucune zone de ton bac n\'a le bon PAR ('+e.par_min+'–'+e.par_max+').']);sc=2}else R.push(['ok',Math.round(z.frac*100)+' % des surfaces de ton bac lui conviennent (PAR '+e.par_min+'–'+e.par_max+'). Meilleur endroit : cercle rouge.'])}
+  const r=+f.portee_cm||0;if(r>3){R.push(['warn','Agressif : laisse environ '+Math.round(r+3)+' cm autour de lui.']);sc=Math.max(sc,1)}
+  if(f.envahissant){R.push(['warn','Envahissant : à placer sur une pierre isolée.']);sc=Math.max(sc,1)}
+  const pred=S.faune.filter(a=>a.info?.reef_safe!=='oui'&&(a.info?.menace||[]).includes(f.categorie));if(pred.length){R.push(['bad',pred.map(a=>a.name).join(', ')+' peut s\'attaquer aux '+f.categorie+'.']);sc=Math.max(sc,1)}
+  if(+f.difficulte>=4){R.push(['warn','Difficile ('+f.difficulte+'/5) : pour un bac très stable.']);sc=Math.max(sc,1)}
+  return{R,sc,z}}
+$('#btnBuy').onclick=async()=>{const name=$('#nameB').value.trim();if(!fileB&&!name){toast('Prends une photo ou tape un nom');return}if(!S.sample){toast("L'IA n'est pas disponible ici");return}
+  const b=$('#btnBuy');b.disabled=true;busy($('#busyBuy'),fileB?"L'IA identifie le corail…":"L'IA prépare sa fiche…");$('#buyOut').innerHTML='';
+  try{const f=fileB&&S.img?await ask(PRE+'Identifie le corail visible sur cette photo prise en magasin.'+(name?' Le vendeur l\'appelle « '+name.replace(/[«»"]/g,"'").slice(0,80)+' ».':''),[fileB]):await ficheFromName(name);
+    S.buy={f,photo:fileB,name:name||f.nom_commun||f.nom_scientifique||'Corail'};renderBuy()}
+  catch(e){$('#buyOut').innerHTML='<p class="warn">'+esc(errMsg(e))+'</p>'}finally{b.disabled=false;busy($('#busyBuy'))}};
+function renderBuy(){const{f}=S.buy,ck=buyCheck(f),V=[['ok','Oui, il ira bien dans ton bac'],['warn','Possible, avec précautions'],['bad','Déconseillé pour ton bac']][ck.sc];
+  $('#buyOut').innerHTML='<div class="box"><h3>'+esc(f.nom_commun||S.buy.name)+'</h3><div class="sci">'+esc(f.nom_scientifique||'')+'</div>'+pill('',f.categorie||'?')+(f.confiance!=null?' '+pill((+f.confiance||0)<60?'bad':'ok','Confiance '+f.confiance+' %'):'')+'<ul class="al" style="margin-top:12px"><li class="'+(ck.sc===0?'ok':ck.sc===1?'warn':'')+'"><b>'+(ck.sc===0?'✓':ck.sc===1?'↯':'⚠')+'</b><span><b>'+V[1]+'</b></span></li>'+ck.R.map(([l,t])=>'<li class="'+(l==='ok'?'ok':l==='warn'?'warn':'')+'"><b>'+(l==='ok'?'✓':l==='warn'?'↯':'⚠')+'</b><span>'+esc(t)+'</span></li>').join('')+'</ul>'+(ck.z?'<div class="stage"><canvas id="buyMap"></canvas></div><p class="note">Vue de dessus, avant du bac en bas. Vert : surfaces au bon PAR. Points blancs : tes coraux.</p>':'')+(f.description?'<p>'+esc(f.description)+'</p>':'')+'<div class="row" style="margin-top:10px"><button type="button" class="pri" id="buyAdd">Je l\'ai acheté : l\'ajouter à mes coraux</button></div></div>';
+  if(ck.z)drawSuit($('#buyMap'),ck.z);
+  $('#buyAdd').onclick=async()=>{if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}const bt=$('#buyAdd');bt.disabled=true;
+    try{const photo=S.buy.photo?await upload(S.buy.photo):null,id='c'+Date.now();await coralsRef().doc(id).set({name:f.nom_commun||S.buy.name,note:'',photo,fiche:f,created:Date.now(),date:today(),par:null,spot:'',journal:photo?[{id:'j'+Date.now(),date:today(),photo,note:'Arrivée dans le bac'}]:[]});
+      if(ck.z?.best){S.L.pl[id]={x:ck.z.best.x,y:ck.z.best.y,z:ck.z.best.z,auto:true,shade:false};saveL()}
+      S.buy=null;fileB=null;$('#prevB').hidden=true;$('#nameB').value='';$('#buyOut').innerHTML='';toast('Ajouté'+(ck.z?.best?' et placé au meilleur endroit':''));go('detail',id)}
+    catch{toast("Échec de l'enregistrement");bt.disabled=false}}}
+
 /* ---------- données ---------- */
 const coralsRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('corals');
 const mesRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('mesures');
@@ -687,6 +943,10 @@ renderCats();renderList();go('list');
   mesRef().onSnapshot(s=>{S.mes=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
   repasRef().onSnapshot(s=>{S.repas=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
   db.doc('data/users/'+uid+'/bac3d').onSnapshot(s=>{if(s.metadata.hasPendingWrites||drag)return;if(s.exists){const d=s.data();S.L={...clone(DEF3),...clone(d),tank:{...DEF3.tank,...(d.tank||{})},prog:{...DEF3.prog,...(d.prog||{})}}}if(!$('#v-light').hidden)renderLight();refresh()},()=>{});
+  udoc('entretien').onSnapshot(s=>{S.ent=s.exists&&Array.isArray(s.data().tasks)?{tasks:clone(s.data().tasks)}:null;refresh()},()=>{});
+  udoc('chimie').onSnapshot(s=>{S.chim=s.exists?clone(s.data()):null;refresh()},()=>{});
+  rcol('icp').onSnapshot(s=>{S.icp=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
+  rcol('faune').onSnapshot(s=>{S.faune=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
   doseRef().onSnapshot(s=>{S.dose=s.exists?{...s.data()}:null;refresh()},()=>{});
 })();
 }

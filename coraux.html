@@ -80,6 +80,12 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
 .note{font-size:14px;color:var(--mute)}
 .warn{background:light-dark(#fff3e2,#3a2a12);border-radius:12px;padding:10px 14px;font-size:15px}
 .back{margin-bottom:12px}
+.al{list-style:none;padding:0;margin:0 0 14px}.al li{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:12px;margin-bottom:8px;background:light-dark(#ffe3df,#45201c)}
+.al li.warn{background:light-dark(#fff3e2,#3a2a12)}.al li.ok{background:light-dark(#dcf3e9,#0f3a2c)}.al b{flex:none}
+.banner{width:100%;text-align:left;margin-bottom:14px;background:light-dark(#ffe3df,#45201c);border-color:transparent}
+.bilan{white-space:pre-wrap;margin-top:10px}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}.hist td,.hist th{white-space:nowrap;font-size:14px}
 </style>
 </head>
 <body>
@@ -100,6 +106,7 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
   <div id="warn" class="warn" hidden></div>
 
   <section id="v-list" class="view">
+    <div id="alertBanner"></div>
     <div class="bar"><input id="q" type="search" placeholder="Rechercher un corail…" aria-label="Rechercher"><button class="pri" data-go="add">+ Ajouter</button></div>
     <div class="chips" id="cats"></div>
     <div id="grid" class="grid"></div>
@@ -126,13 +133,22 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
 
   <section id="v-tank" class="view" hidden>
     <h2>Mon bac</h2>
-    <p class="note">Entre tes dernières mesures. Chaque fiche de corail les compare à ses besoins.</p>
+    <p class="note">Tes tests d'eau, comparés aux besoins de chacun de tes coraux.</p>
+    <div id="alerts"></div>
+    <div class="box">
+      <div class="row"><button class="sec" id="btnBilan">Bilan IA de mon bac</button><span class="note">L'IA croise tes mesures, leur évolution et les besoins de chaque corail.</span></div>
+      <div id="busyB"></div><div id="bilan" class="bilan"></div>
+    </div>
     <form id="tankF" class="box">
+      <h3>Nouvelle mesure</h3>
+      <p class="note">Remplis seulement ce que tu viens de tester : l'appli garde la dernière valeur de chaque paramètre.</p>
       <div class="kv" id="tankFields"></div>
-      <label for="t-date">Date des mesures</label><input id="t-date" type="date">
-      <div class="row" style="margin-top:14px"><button class="pri" type="submit">Enregistrer les mesures</button><span class="note" id="tankInfo"></span></div>
+      <div class="kv"><div><label for="t-date">Date</label><input id="t-date" type="date"></div><div><label for="t-note">Note</label><input id="t-note" placeholder="ex. changement d'eau 10 %"></div></div>
+      <div class="row" style="margin-top:14px"><button class="pri" type="submit">Enregistrer la mesure</button></div>
     </form>
-    <div id="tankSum"></div>
+    <div class="box"><h3>Plage idéale commune à tes coraux</h3><p class="note">Le croisement des plages de tous tes coraux : la zone où tout le monde est bien.</p><div id="common"></div></div>
+    <div class="box"><h3>Évolution</h3><div class="chips" id="pchips"></div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="Courbe du paramètre"></svg></div><p class="note">Bande verte : plage commune à tes coraux.</p></div>
+    <div class="box"><h3>Historique</h3><div id="hist"></div></div>
   </section>
 </main>
 
@@ -152,7 +168,7 @@ const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const PARAMS=[['temp','Température','°C',0.1],['sal','Salinité','densité ×1000',1],['kh','KH','dKH',0.1],['ca','Calcium','mg/L',10],['mg','Magnésium','mg/L',10],['no3','Nitrates','mg/L',0.5],['po4','Phosphates','mg/L',0.01]];
 const CATS=['Tous','SPS','LPS','Corail mou','Zoanthus','Anémone','Autre'];
 const FLOW=['','Faible','Modéré','Fort'];
-const S={db:null,uid:null,assets:null,sample:null,img:false,corals:[],tank:null,cat:'Tous',cur:null,fileA:null,ficheA:null,ctl:null};
+const S={db:null,uid:null,assets:null,sample:null,img:false,corals:[],tank:null,tankDoc:null,mes:[],pk:'kh',cat:'Tous',cur:null,fileA:null,ficheA:null,ctl:null};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 function warn(t){const e=$('#warn');e.textContent=t;e.hidden=!t}
@@ -252,7 +268,7 @@ $('#q').oninput=()=>renderList();
 function renderList(){
   const q=$('#q').value.trim().toLowerCase();
   const list=S.corals.filter(c=>(S.cat==='Tous'||(c.fiche?.categorie||'Autre')===S.cat)&&(!q||(c.name+' '+(c.fiche?.nom_scientifique||'')).toLowerCase().includes(q)));
-  $('#sub').textContent=S.corals.length?S.corals.length+' corail'+(S.corals.length>1?'x':'')+' dans ton bac':"Photographie un corail : l'IA le reconnaît et te donne sa fiche de soin.";
+  $('#sub').textContent=S.corals.length?S.corals.length+(S.corals.length>1?' coraux':' corail')+' dans ton bac':"Photographie un corail : l'IA le reconnaît et te donne sa fiche de soin.";
   if(!S.corals.length){$('#grid').innerHTML='<div class="empty" style="grid-column:1/-1"><svg viewBox="0 0 140 110"><ellipse cx="70" cy="96" rx="60" ry="10" fill="var(--line)"/><path d="M70 92V40m0 22l-22-24m22 12l20-28" stroke="#ff5d4f" stroke-width="10" stroke-linecap="round" fill="none"/></svg><h3>Aucun corail pour l\'instant</h3><p class="note">Ajoute ton premier corail avec une photo : l\'IA s\'occupe du reste.</p><button class="pri" data-go="add">Ajouter mon premier corail</button></div>';return}
   if(!list.length){$('#grid').innerHTML='<p class="note">Aucun corail ne correspond.</p>';return}
   $('#grid').innerHTML=list.map(c=>'<button class="cc" data-id="'+esc(c.id)+'">'+(c.photo?'<img loading="lazy" alt="" src="'+src(c.photo)+'">':PH)+'<div><b>'+esc(c.name)+'</b><span class="sci">'+esc(c.fiche?.nom_scientifique||'')+'</span><br><span class="pill">'+esc(c.fiche?.categorie||'Sans fiche')+'</span> '+status(c)+'</div></button>').join('');
@@ -311,19 +327,83 @@ function bindDetail(c){
 
 /* ---------- bac ---------- */
 $('#tankFields').innerHTML=PARAMS.map(([k,l,u,st])=>'<div><label for="t-'+k+'">'+l+' <small>('+u+')</small></label><input id="t-'+k+'" type="number" inputmode="decimal" step="'+st+'"></div>').join('');
-function renderTank(){
-  const t=S.tank||{};for(const[k]of PARAMS)$('#t-'+k).value=t[k]??'';$('#t-date').value=t.date||today();
-  $('#tankInfo').textContent=t.date?'Dernières mesures : '+fdate(t.date):'';
-  const bad=S.corals.map(c=>({c,g:gaps(c)})).filter(x=>x.g&&x.g.length);
-  $('#tankSum').innerHTML=!S.tank?'':!S.corals.length?'':bad.length?'<div class="box"><h3>Coraux concernés par un écart</h3><ul class="t">'+bad.map(x=>'<li><b>'+esc(x.c.name)+'</b> : '+x.g.map(g=>g.l+' '+g.dir+' ('+esc(g.v)+', idéal '+esc(g.r[0])+'–'+esc(g.r[1])+')').join(' ; ')+'</li>').join('')+'</ul></div>':'<div class="box"><span class="pill ok">Tous tes coraux sont dans leur plage idéale</span></div>';
+const RATE={temp:1,sal:1.5,kh:0.5,ca:25,mg:60,no3:4,po4:0.04}; /* variation max conseillée par jour */
+const LBL=Object.fromEntries(PARAMS.map(([k,l,u])=>[k,[l,u]]));
+const fmt=v=>String(+(+v).toFixed(3)).replace('.',',');
+function allMes(){const a=[...S.mes];if(S.tankDoc&&!S.mes.length)a.push({id:'__tank',...S.tankDoc});return a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')||(y.created||0)-(x.created||0))}
+function latest(){const L=allMes(),t={};let any=false;for(const[k]of PARAMS){const m=L.find(m=>m[k]!=null&&m[k]!=='');if(m){t[k]=+m[k];t[k+'_d']=m.date;any=true}}return any?t:null}
+function series(k){return allMes().filter(m=>m[k]!=null&&m[k]!=='').map(m=>({d:m.date,v:+m[k]})).reverse()}
+function common(){const out={};for(const[k]of PARAMS){let lo=-Infinity,hi=Infinity,n=0;for(const c of S.corals){const r=c.fiche?.parametres?.[k];if(Array.isArray(r)&&r.length===2&&isFinite(r[0])&&isFinite(r[1])){lo=Math.max(lo,+r[0]);hi=Math.min(hi,+r[1]);n++}}if(n)out[k]={lo,hi,n,conflict:lo>hi}}return out}
+const days=(a,b)=>Math.max(1,(Date.parse(b)-Date.parse(a))/864e5);
+function alerts(){
+  const A=[],t=S.tank;if(!t)return A;
+  for(const[k,l,u]of PARAMS){if(t[k]==null)continue;const v=t[k];
+    const who=S.corals.filter(c=>{const r=c.fiche?.parametres?.[k];return Array.isArray(r)&&(v<+r[0]||v>+r[1])});
+    if(who.length)A.push({lvl:'bad',k,t:l+' à '+fmt(v)+' '+u+' : hors plage pour '+who.map(c=>c.name).join(', ')});
+    const s=series(k);if(s.length>=2){const a=s[s.length-2],b=s[s.length-1],dd=days(a.d,b.d);
+      if(Math.abs(b.v-a.v)/dd>RATE[k])A.push({lvl:'warn',k,t:l+' : variation brutale ('+fmt(a.v)+' → '+fmt(b.v)+' '+u+' en '+Math.round(dd)+' j). Corrige progressivement.'})}}
+  for(const[k,c]of Object.entries(common()))if(c.conflict)A.push({lvl:'warn',k,t:LBL[k][0]+' : aucune valeur ne convient à tous tes coraux (plages incompatibles).'});
+  return A;
 }
+function alertsHTML(A){return A.length?'<ul class="al">'+A.map(a=>'<li class="'+(a.lvl==='bad'?'':'warn')+'"><b>'+(a.lvl==='bad'?'⚠':'↯')+'</b><span>'+esc(a.t)+'</span></li>').join('')+'</ul>':S.tank&&S.corals.length?'<ul class="al"><li class="ok"><b>✓</b><span>Tous tes paramètres conviennent à tes coraux.</span></li></ul>':''}
+function renderBanner(){const A=alerts();$('#alertBanner').innerHTML=A.length?'<button class="banner" data-go="tank">⚠ '+A.length+' alerte'+(A.length>1?'s':'')+' sur ton bac : voir le détail</button>':''}
+$('#t-date').value=today();
+function renderTank(){
+  $('#alerts').innerHTML=alertsHTML(alerts());
+  const C=common(),t=S.tank||{};
+  $('#common').innerHTML=!Object.keys(C).length?'<p class="note">Ajoute des coraux avec leur fiche pour calculer cette plage.</p>':'<div class="scroll"><table><thead><tr><th>Paramètre</th><th class="n">Plage commune</th><th class="n">Dernière valeur</th></tr></thead><tbody>'+PARAMS.filter(([k])=>C[k]).map(([k,l,u])=>{const c=C[k],v=t[k];const st=v==null?'<span class="note">—</span>':(c.conflict||v<c.lo||v>c.hi)?'<span class="pill bad">'+fmt(v)+'</span>':'<span class="pill ok">'+fmt(v)+'</span>';
+    return'<tr><td>'+l+'</td><td class="n">'+(c.conflict?'<span class="pill bad">incompatible</span>':fmt(c.lo)+'–'+fmt(c.hi)+' '+u)+'</td><td class="n">'+st+(t[k+'_d']?'<br><span class="note">'+fdate(t[k+'_d'])+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  $('#pchips').innerHTML=PARAMS.map(([k,l])=>'<button class="chip" type="button" aria-pressed="'+(k===S.pk)+'" data-p="'+k+'">'+l+'</button>').join('');
+  drawChart();
+  const L=allMes().slice(0,30);
+  $('#hist').innerHTML=!L.length?'<p class="note">Aucune mesure pour l\'instant.</p>':'<div class="scroll"><table class="hist"><thead><tr><th>Date</th>'+PARAMS.map(([k,l])=>'<th class="n">'+l+'</th>').join('')+'<th>Note</th><th></th></tr></thead><tbody>'+L.map(m=>'<tr><td>'+fdate(m.date)+'</td>'+PARAMS.map(([k])=>'<td class="n">'+(m[k]==null||m[k]===''?'':fmt(m[k]))+'</td>').join('')+'<td>'+esc(m.note||'')+'</td><td><button class="chip" type="button" data-dm="'+esc(m.id)+'">Suppr.</button></td></tr>').join('')+'</tbody></table></div>';
+}
+$('#pchips').onclick=e=>{const b=e.target.closest('[data-p]');if(b){S.pk=b.dataset.p;renderTank()}};
+$('#hist').onclick=async e=>{const b=e.target.closest('[data-dm]');if(!b)return;if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Confirmer';return}
+  try{b.dataset.dm==='__tank'?await S.db.doc('data/users/'+S.uid+'/tank').delete():await mesRef().doc(b.dataset.dm).delete();toast('Mesure supprimée')}catch{toast('Échec de la suppression')}};
+function drawChart(){
+  const s=$('#chart'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const k=S.pk,pts=series(k),c=common()[k],[l,u]=LBL[k];
+  if(!pts.length){s.innerHTML='<text x="'+W/2+'" y="'+H/2+'" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Pas encore de mesure de '+esc(l.toLowerCase())+'</text>';return}
+  let lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v));if(c&&!c.conflict){lo=Math.min(lo,c.lo);hi=Math.max(hi,c.hi)}
+  const pad=(hi-lo)*0.12||Math.abs(hi)*0.05||1;lo-=pad;hi+=pad;
+  const t0=Date.parse(pts[0].d),t1=Date.parse(pts[pts.length-1].d),L=48,R=14,T=12,B=26;
+  const X=d=>pts.length<2||t1===t0?(L+W-R)/2:L+(Date.parse(d)-t0)/(t1-t0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let h='';
+  if(c&&!c.conflict)h+='<rect x="'+L+'" y="'+Y(c.hi)+'" width="'+(W-L-R)+'" height="'+Math.max(1,Y(c.lo)-Y(c.hi))+'" fill="#14916f" opacity=".16"/>';
+  h+='<g font-size="12" fill="currentColor" opacity=".7"><text x="'+(L-6)+'" y="'+(T+10)+'" text-anchor="end">'+fmt(hi)+'</text><text x="'+(L-6)+'" y="'+(H-B)+'" text-anchor="end">'+fmt(lo)+'</text>';
+  h+='<text x="'+L+'" y="'+(H-6)+'">'+fdate(pts[0].d).slice(0,5)+'</text>'+(pts.length>1?'<text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+fdate(pts[pts.length-1].d).slice(0,5)+'</text>':'')+'</g>';
+  h+='<polyline fill="none" stroke="#16a89c" stroke-width="2.5" points="'+pts.map(p=>X(p.d)+','+Y(p.v)).join(' ')+'"/>';
+  h+=pts.map(p=>{const bad=c&&(p.v<c.lo||p.v>c.hi);return'<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="4" fill="'+(bad?'#ff5d4f':'#16a89c')+'"><title>'+fdate(p.d)+' : '+fmt(p.v)+' '+esc(u)+'</title></circle>'}).join('');
+  const lp=pts[pts.length-1];h+='<text x="'+Math.min(X(lp.d),W-R-4)+'" y="'+(Y(lp.v)-9)+'" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">'+fmt(lp.v)+'</text>';
+  s.innerHTML=h;
+}
+const chartRO=new ResizeObserver(()=>drawChart());chartRO.observe($('#chart'));
 $('#tankF').onsubmit=async e=>{e.preventDefault();if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
-  const t={date:$('#t-date').value||today()};for(const[k]of PARAMS){const v=$('#t-'+k).value;t[k]=v===''?null:+v}
-  try{await S.db.doc('data/users/'+S.uid+'/tank').set(t);toast('Mesures enregistrées')}catch{toast("Échec de l'enregistrement")}};
+  const m={date:$('#t-date').value||today(),note:$('#t-note').value.trim(),created:Date.now()};let n=0;
+  for(const[k]of PARAMS){const v=$('#t-'+k).value.replace(',','.');m[k]=v===''?null:+v;if(v!=='')n++}
+  if(!n){toast('Remplis au moins une valeur');return}
+  const btn=e.submitter;if(btn)btn.disabled=true;
+  try{await mesRef().doc('m'+Date.now()).set(m);for(const[k]of PARAMS)$('#t-'+k).value='';$('#t-note').value='';
+    const A=alerts();toast(A.length?A.length+' alerte'+(A.length>1?'s':'')+' : voir en haut':'Mesure enregistrée, tout est bon');if(A.length)$('#alerts').scrollIntoView({behavior:'smooth'})}
+  catch(err){toast(err?.code==='quota_exceeded'?'Espace de stockage plein':"Échec de l'enregistrement")}finally{if(btn)btn.disabled=false}};
+$('#btnBilan').onclick=async()=>{
+  if(!S.sample){toast("L'IA n'est pas disponible ici");return}
+  if(!S.corals.length&&!S.tank){toast('Ajoute des coraux et des mesures d\'abord');return}
+  const b=$('#btnBilan');b.disabled=true;busy($('#busyB'),"L'IA analyse ton bac…");$('#bilan').textContent='';
+  const cor=S.corals.map(c=>{const p=c.fiche?.parametres||{};return'- '+c.name+' ('+(c.fiche?.nom_scientifique||'?')+', '+(c.fiche?.categorie||'?')+') plages: '+PARAMS.filter(([k])=>Array.isArray(p[k])).map(([k])=>k+' '+p[k][0]+'-'+p[k][1]).join(', ')+(c.par?' ; PAR mesuré '+c.par+' (idéal '+(c.fiche?.eclairage?.par_min??'?')+'-'+(c.fiche?.eclairage?.par_max??'?')+')':'')}).join('\n');
+  const hist=allMes().slice(0,12).map(m=>m.date+': '+PARAMS.filter(([k])=>m[k]!=null&&m[k]!=='').map(([k])=>k+'='+m[k]).join(', ')+(m.note?' ('+m.note+')':'')).join('\n');
+  const prompt="Tu es un expert en aquariophilie récifale. Fais le bilan de mon bac en français, court et concret, en texte simple (pas de Markdown, pas de tableau), avec exactement ces parties, chacune avec des tirets :\nCORAUX OK\nCORAUX À RISQUE (avec la raison)\nPRIORITÉS (3 actions maximum, avec des corrections progressives et des valeurs chiffrées)\nTENDANCES (évolutions notables dans l'historique)\n\nUnités : temp °C, sal densité ×1000, kh dKH, ca/mg/no3/po4 mg/L.\n\nMes coraux :\n"+(cor||'aucun')+"\n\nDernières valeurs : "+(S.tank?PARAMS.filter(([k])=>S.tank[k]!=null).map(([k])=>k+'='+S.tank[k]+' ('+S.tank[k+'_d']+')').join(', '):'aucune')+"\n\nHistorique récent (du plus récent au plus ancien) :\n"+(hist||'aucun')+"\n\nAlertes détectées : "+(alerts().map(a=>a.t).join(' | ')||'aucune');
+  S.ctl=new AbortController();let started=false;
+  try{await S.sample(prompt,{signal:S.ctl.signal,onText:({text})=>{if(!started){started=true;busy($('#busyB'))}$('#bilan').textContent=text}})}
+  catch(e){if(e?.text)$('#bilan').textContent=e.text;if(e?.code!=='cancelled')toast(errMsg(e))}
+  finally{b.disabled=false;busy($('#busyB'))}
+};
 
 /* ---------- données ---------- */
 const coralsRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('corals');
-function refresh(){renderList();if(!$('#v-detail').hidden)renderDetail();if(!$('#v-tank').hidden)renderTank()}
+const mesRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('mesures');
+function refresh(){S.tank=latest();renderBanner();renderList();if(!$('#v-detail').hidden)renderDetail();if(!$('#v-tank').hidden)renderTank()}
 renderCats();renderList();go('list');
 (async()=>{
   const [db,user,assets,sample]=await Promise.all(['db','user','assets','sample'].map(n=>claude.use(n).catch(()=>null)));
@@ -335,7 +415,8 @@ renderCats();renderList();go('list');
   S.db=db;S.uid=uid;
   const tm=setTimeout(()=>warn("Tes coraux ne sont pas encore joignables… vérifie ta connexion."),10000);
   coralsRef().onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);warn('')}S.corals=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));refresh()},()=>{clearTimeout(tm);warn('Impossible de charger tes coraux pour le moment.')});
-  db.doc('data/users/'+uid+'/tank').onSnapshot(s=>{S.tank=s.exists?{...s.data()}:null;refresh()},()=>{});
+  db.doc('data/users/'+uid+'/tank').onSnapshot(s=>{S.tankDoc=s.exists?{...s.data()}:null;refresh()},()=>{});
+  mesRef().onSnapshot(s=>{S.mes=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
 })();
 }
 </script>

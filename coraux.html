@@ -85,6 +85,7 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
 .banner{width:100%;text-align:left;margin-bottom:14px;background:light-dark(#ffe3df,#45201c);border-color:transparent}
 .bilan{white-space:pre-wrap;margin-top:10px}
 .fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.chips.wrap{flex-wrap:wrap;overflow:visible}
 .scroll{overflow-x:auto}.hist td,.hist th{white-space:nowrap;font-size:14px}
 </style>
 </head>
@@ -146,8 +147,22 @@ ul.t{margin:8px 0;padding-left:20px}ul.t li{margin:4px 0}
       <div class="kv"><div><label for="t-date">Date</label><input id="t-date" type="date"></div><div><label for="t-note">Note</label><input id="t-note" placeholder="ex. changement d'eau 10 %"></div></div>
       <div class="row" style="margin-top:14px"><button class="pri" type="submit">Enregistrer la mesure</button></div>
     </form>
+    <div class="box"><h3>Nourrissage</h3>
+      <div id="feedSum"></div>
+      <form id="feedF">
+        <div class="kv"><div><label for="f-date">Date</label><input id="f-date" type="date"></div><div><label for="f-prod">Produit</label><input id="f-prod" list="prods" placeholder="ex. Granulés LPS"></div></div>
+        <datalist id="prods"></datalist>
+        <label>Coraux nourris <span class="note">(aucun = tout le bac)</span></label><div class="chips wrap" id="f-cor"></div>
+        <label for="f-note">Note</label><input id="f-note" placeholder="ex. 1 granulé par polype, bien mangé">
+        <div class="row" style="margin-top:12px"><button class="pri" type="submit">Enregistrer le repas</button></div>
+      </form>
+      <h3 style="margin-top:18px">Dosage automatique</h3>
+      <div class="kv"><div><label for="p-prod">Produit</label><input id="p-prod" placeholder="ex. AF Power Elixir"></div><div><label for="p-ml">mL par jour</label><input id="p-ml" type="number" inputmode="decimal" step="0.1"></div></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="p-save">Enregistrer le dosage</button><span class="note" id="p-info"></span></div>
+      <div id="feedList"></div>
+    </div>
     <div class="box"><h3>Plage idéale commune à tes coraux</h3><p class="note">Le croisement des plages de tous tes coraux : la zone où tout le monde est bien.</p><div id="common"></div></div>
-    <div class="box"><h3>Évolution</h3><div class="chips" id="pchips"></div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="Courbe du paramètre"></svg></div><p class="note">Bande verte : plage commune à tes coraux.</p></div>
+    <div class="box"><h3>Évolution</h3><div class="chips" id="pchips"></div><div class="fig" id="fig"><svg id="chart" role="img" aria-label="Courbe du paramètre"></svg></div><p class="note">Bande verte : plage commune à tes coraux. Points jaunes en bas : nourrissages.</p></div>
     <div class="box"><h3>Historique</h3><div id="hist"></div></div>
   </section>
 </main>
@@ -168,7 +183,7 @@ const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
 const PARAMS=[['temp','Température','°C',0.1],['sal','Salinité','densité ×1000',1],['kh','KH','dKH',0.1],['ca','Calcium','mg/L',10],['mg','Magnésium','mg/L',10],['no3','Nitrates','mg/L',0.5],['po4','Phosphates','mg/L',0.01]];
 const CATS=['Tous','SPS','LPS','Corail mou','Zoanthus','Anémone','Autre'];
 const FLOW=['','Faible','Modéré','Fort'];
-const S={db:null,uid:null,assets:null,sample:null,img:false,corals:[],tank:null,tankDoc:null,mes:[],pk:'kh',cat:'Tous',cur:null,fileA:null,ficheA:null,ctl:null};
+const S={db:null,uid:null,assets:null,sample:null,img:false,corals:[],tank:null,tankDoc:null,mes:[],repas:[],dose:null,fsel:new Set(),pk:'kh',cat:'Tous',cur:null,fileA:null,ficheA:null,ctl:null};
 
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
 function warn(t){const e=$('#warn');e.textContent=t;e.hidden=!t}
@@ -293,7 +308,7 @@ function renderDetail(){
     h+='<div class="box"><h3>Paramètres de l\'eau</h3><table><thead><tr><th>Paramètre</th><th class="n">Idéal</th><th class="n">Ton bac</th></tr></thead><tbody>'+PARAMS.filter(([k])=>Array.isArray(p[k])).map(([k,l,u])=>{const v=S.tank?.[k];const bad=g?.find(x=>x.k===k);return'<tr><td>'+l+'</td><td class="n">'+esc(p[k][0])+'–'+esc(p[k][1])+' '+u+'</td><td class="n">'+(v==null||v===''?'<span class="note">—</span>':bad?'<span class="pill bad">'+esc(v)+' · '+bad.dir+'</span>':'<span class="pill ok">'+esc(v)+'</span>')+'</td></tr>'}).join('')+'</tbody></table>'+(S.tank?'':'<p class="note">Entre tes mesures dans « Mon bac » pour voir la comparaison.</p>')+'</div>';
     if(Array.isArray(f.conseils)&&f.conseils.length)h+='<div class="box"><h3>Conseils</h3><ul class="t">'+f.conseils.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'+(f.attention?'<p class="warn">⚠ '+esc(f.attention)+'</p>':'')+'</div>';
   }
-  h+='<div class="box"><h3>Dans mon bac</h3><div class="kv"><div><label for="d-spot">Emplacement</label><input id="d-spot" value="'+esc(c.spot)+'" placeholder="ex. milieu gauche"></div><div><label for="d-par">PAR mesuré</label><input id="d-par" type="number" inputmode="decimal" value="'+esc(c.par??'')+'"></div></div><label for="d-name">Nom</label><input id="d-name" value="'+esc(c.name)+'"><div class="row" style="margin-top:10px"><button id="d-save">Enregistrer</button>'+(c.fiche?'<button id="regen">Recalculer la fiche</button>':'')+'</div><div id="busyD2"></div></div>';
+  h+='<div class="box"><h3>Dans mon bac</h3><p class="note">Dernier nourrissage ciblé : '+esc(ago(lastFed(c.id)))+'</p><div class="kv"><div><label for="d-spot">Emplacement</label><input id="d-spot" value="'+esc(c.spot)+'" placeholder="ex. milieu gauche"></div><div><label for="d-par">PAR mesuré</label><input id="d-par" type="number" inputmode="decimal" value="'+esc(c.par??'')+'"></div></div><label for="d-name">Nom</label><input id="d-name" value="'+esc(c.name)+'"><div class="row" style="margin-top:10px"><button id="d-save">Enregistrer</button>'+(c.fiche?'<button id="regen">Recalculer la fiche</button>':'')+'</div><div id="busyD2"></div></div>';
   h+='<div class="box"><h3>Suivi et diagnostic</h3><p class="note">Ajoute une photo pour suivre sa croissance, ou demande à l\'IA de vérifier sa santé (blanchissement, polypes rétractés, nécrose, parasites…).</p><label class="drop">📷 Nouvelle photo<input id="fileJ" type="file" accept="image/*,.heic,.heif"></label><img id="prevJ" class="prev" alt="" hidden><label for="noteJ">Note</label><input id="noteJ" placeholder="ex. polypes bien sortis, nouvelle branche"><div class="row" style="margin-top:10px"><button class="pri" id="addJ">Ajouter au journal</button>'+(S.img?'<button class="sec" id="diagJ">Diagnostic santé IA</button>':'')+'</div><div id="busyJ"></div><div id="diagOut"></div></div>';
   const J=[...(c.journal||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.id>a.id?1:-1));
   h+='<div class="box"><h3>Journal</h3>'+(J.length?'<ul class="tl">'+J.map(j=>'<li>'+(j.photo?'<img alt="" loading="lazy" src="'+src(j.photo)+'">':'<div></div>')+'<div><div class="d">'+fdate(j.date)+'</div>'+(j.note?'<div>'+esc(j.note)+'</div>':'')+(j.diag?diagHTML(j.diag):'')+'<button class="chip" data-del="'+esc(j.id)+'">Retirer</button></div></li>').join('')+'</ul>':'<p class="note">Aucune entrée pour l\'instant.</p>')+'</div>';
@@ -349,7 +364,7 @@ function alertsHTML(A){return A.length?'<ul class="al">'+A.map(a=>'<li class="'+
 function renderBanner(){const A=alerts();$('#alertBanner').innerHTML=A.length?'<button class="banner" data-go="tank">⚠ '+A.length+' alerte'+(A.length>1?'s':'')+' sur ton bac : voir le détail</button>':''}
 $('#t-date').value=today();
 function renderTank(){
-  $('#alerts').innerHTML=alertsHTML(alerts());
+  $('#alerts').innerHTML=alertsHTML(alerts());renderFeed();
   const C=common(),t=S.tank||{};
   $('#common').innerHTML=!Object.keys(C).length?'<p class="note">Ajoute des coraux avec leur fiche pour calculer cette plage.</p>':'<div class="scroll"><table><thead><tr><th>Paramètre</th><th class="n">Plage commune</th><th class="n">Dernière valeur</th></tr></thead><tbody>'+PARAMS.filter(([k])=>C[k]).map(([k,l,u])=>{const c=C[k],v=t[k];const st=v==null?'<span class="note">—</span>':(c.conflict||v<c.lo||v>c.hi)?'<span class="pill bad">'+fmt(v)+'</span>':'<span class="pill ok">'+fmt(v)+'</span>';
     return'<tr><td>'+l+'</td><td class="n">'+(c.conflict?'<span class="pill bad">incompatible</span>':fmt(c.lo)+'–'+fmt(c.hi)+' '+u)+'</td><td class="n">'+st+(t[k+'_d']?'<br><span class="note">'+fdate(t[k+'_d'])+'</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div>';
@@ -375,6 +390,7 @@ function drawChart(){
   h+='<text x="'+L+'" y="'+(H-6)+'">'+fdate(pts[0].d).slice(0,5)+'</text>'+(pts.length>1?'<text x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="end">'+fdate(pts[pts.length-1].d).slice(0,5)+'</text>':'')+'</g>';
   h+='<polyline fill="none" stroke="#16a89c" stroke-width="2.5" points="'+pts.map(p=>X(p.d)+','+Y(p.v)).join(' ')+'"/>';
   h+=pts.map(p=>{const bad=c&&(p.v<c.lo||p.v>c.hi);return'<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="4" fill="'+(bad?'#ff5d4f':'#16a89c')+'"><title>'+fdate(p.d)+' : '+fmt(p.v)+' '+esc(u)+'</title></circle>'}).join('');
+  if(pts.length>1)h+=S.repas.filter(r=>r.date>=pts[0].d&&r.date<=pts[pts.length-1].d).map(r=>'<circle cx="'+X(r.date)+'" cy="'+(H-B+4)+'" r="4" fill="#f6c445"><title>'+fdate(r.date)+' : '+esc(r.produit)+'</title></circle>').join('');
   const lp=pts[pts.length-1];h+='<text x="'+Math.min(X(lp.d),W-R-4)+'" y="'+(Y(lp.v)-9)+'" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">'+fmt(lp.v)+'</text>';
   s.innerHTML=h;
 }
@@ -393,16 +409,54 @@ $('#btnBilan').onclick=async()=>{
   const b=$('#btnBilan');b.disabled=true;busy($('#busyB'),"L'IA analyse ton bac…");$('#bilan').textContent='';
   const cor=S.corals.map(c=>{const p=c.fiche?.parametres||{};return'- '+c.name+' ('+(c.fiche?.nom_scientifique||'?')+', '+(c.fiche?.categorie||'?')+') plages: '+PARAMS.filter(([k])=>Array.isArray(p[k])).map(([k])=>k+' '+p[k][0]+'-'+p[k][1]).join(', ')+(c.par?' ; PAR mesuré '+c.par+' (idéal '+(c.fiche?.eclairage?.par_min??'?')+'-'+(c.fiche?.eclairage?.par_max??'?')+')':'')}).join('\n');
   const hist=allMes().slice(0,12).map(m=>m.date+': '+PARAMS.filter(([k])=>m[k]!=null&&m[k]!=='').map(([k])=>k+'='+m[k]).join(', ')+(m.note?' ('+m.note+')':'')).join('\n');
-  const prompt="Tu es un expert en aquariophilie récifale. Fais le bilan de mon bac en français, court et concret, en texte simple (pas de Markdown, pas de tableau), avec exactement ces parties, chacune avec des tirets :\nCORAUX OK\nCORAUX À RISQUE (avec la raison)\nPRIORITÉS (3 actions maximum, avec des corrections progressives et des valeurs chiffrées)\nTENDANCES (évolutions notables dans l'historique)\n\nUnités : temp °C, sal densité ×1000, kh dKH, ca/mg/no3/po4 mg/L.\n\nMes coraux :\n"+(cor||'aucun')+"\n\nDernières valeurs : "+(S.tank?PARAMS.filter(([k])=>S.tank[k]!=null).map(([k])=>k+'='+S.tank[k]+' ('+S.tank[k+'_d']+')').join(', '):'aucune')+"\n\nHistorique récent (du plus récent au plus ancien) :\n"+(hist||'aucun')+"\n\nAlertes détectées : "+(alerts().map(a=>a.t).join(' | ')||'aucune');
+  const prompt="Tu es un expert en aquariophilie récifale. Fais le bilan de mon bac en français, court et concret, en texte simple (pas de Markdown, pas de tableau), avec exactement ces parties, chacune avec des tirets :\nCORAUX OK\nCORAUX À RISQUE (avec la raison)\nPRIORITÉS (3 actions maximum, avec des corrections progressives et des valeurs chiffrées)\nTENDANCES (évolutions notables dans l'historique)\n\nUnités : temp °C, sal densité ×1000, kh dKH, ca/mg/no3/po4 mg/L.\n\nMes coraux :\n"+(cor||'aucun')+"\n\nDernières valeurs : "+(S.tank?PARAMS.filter(([k])=>S.tank[k]!=null).map(([k])=>k+'='+S.tank[k]+' ('+S.tank[k+'_d']+')').join(', '):'aucune')+"\n\nHistorique récent (du plus récent au plus ancien) :\n"+(hist||'aucun')+feedText()+"\n\nAlertes détectées : "+(alerts().map(a=>a.t).join(' | ')||'aucune')+"\n\nDans TENDANCES, relie si pertinent les nourrissages et le dosage à l'évolution des NO3/PO4, et dis si la fréquence de nourrissage des LPS est adaptée.";
   S.ctl=new AbortController();let started=false;
   try{await S.sample(prompt,{signal:S.ctl.signal,onText:({text})=>{if(!started){started=true;busy($('#busyB'))}$('#bilan').textContent=text}})}
   catch(e){if(e?.text)$('#bilan').textContent=e.text;if(e?.code!=='cancelled')toast(errMsg(e))}
   finally{b.disabled=false;busy($('#busyB'))}
 };
 
+/* ---------- nourrissage ---------- */
+const PRESETS=['Granulés LPS','Mysis congelées','Reef-Roids'];
+$('#f-date').value=today();
+const ago=d=>{if(!d)return'jamais';const n=Math.round((Date.parse(today())-Date.parse(d))/864e5);return n<=0?"aujourd'hui":n===1?'hier':'il y a '+n+' j'};
+const lastFed=id=>S.repas.filter(r=>(r.coraux||[]).includes(id)).map(r=>r.date).sort().pop();
+const cname=id=>S.corals.find(c=>c.id===id)?.name;
+function renderFeed(){
+  const prods=[...new Set([...S.repas.map(r=>r.produit).filter(Boolean),...PRESETS])];
+  $('#prods').innerHTML=prods.map(p=>'<option value="'+esc(p)+'">').join('');
+  for(const id of [...S.fsel])if(!S.corals.some(c=>c.id===id))S.fsel.delete(id);
+  $('#f-cor').innerHTML=!S.corals.length?'<span class="note">Ajoute d\'abord tes coraux.</span>':'<button type="button" class="chip" data-fc="__all" aria-pressed="'+(S.corals.length>0&&S.fsel.size===S.corals.length)+'">Tous</button>'+S.corals.map(c=>'<button type="button" class="chip" data-fc="'+esc(c.id)+'" aria-pressed="'+S.fsel.has(c.id)+'">'+esc(c.name)+'</button>').join('');
+  const lps=S.corals.filter(c=>c.fiche?.categorie==='LPS');
+  $('#feedSum').innerHTML=lps.length?'<ul class="al">'+lps.map(c=>{const d=lastFed(c.id),late=!d||Date.parse(today())-Date.parse(d)>7*864e5;return'<li class="'+(late?'warn':'ok')+'"><b>'+(late?'⏱':'✓')+'</b><span>'+esc(c.name)+' : nourri '+esc(ago(d))+(late?' (conseillé : 1 à 2 fois par semaine)':'')+'</span></li>'}).join('')+'</ul>':'';
+  if(document.activeElement?.id!=='p-prod'&&document.activeElement?.id!=='p-ml'){$('#p-prod').value=S.dose?.produit||'';$('#p-ml').value=S.dose?.ml??''}
+  $('#p-info').textContent=S.dose?.produit?'En cours depuis le '+fdate(S.dose.depuis):'';
+  const L=[...S.repas].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0)).slice(0,12);
+  $('#feedList').innerHTML=L.length?'<h3 style="margin-top:18px">Derniers repas</h3><ul class="tl">'+L.map(r=>'<li style="grid-template-columns:84px minmax(0,1fr)"><div class="d">'+fdate(r.date)+'</div><div><b>'+esc(r.produit)+'</b><div class="note">'+esc((r.coraux||[]).map(cname).filter(Boolean).join(', ')||'Tout le bac')+'</div>'+(r.note?'<div>'+esc(r.note)+'</div>':'')+'<button type="button" class="chip" data-dr="'+esc(r.id)+'">Retirer</button></div></li>').join('')+'</ul>':'';
+}
+$('#f-cor').onclick=e=>{const b=e.target.closest('[data-fc]');if(!b)return;const id=b.dataset.fc;
+  if(id==='__all'){if(S.fsel.size===S.corals.length)S.fsel.clear();else S.corals.forEach(c=>S.fsel.add(c.id))}else S.fsel.has(id)?S.fsel.delete(id):S.fsel.add(id);renderFeed()};
+$('#feedList').onclick=async e=>{const b=e.target.closest('[data-dr]');if(!b)return;try{await repasRef().doc(b.dataset.dr).delete();toast('Repas retiré')}catch{toast('Échec')}};
+$('#feedF').onsubmit=async e=>{e.preventDefault();if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const produit=$('#f-prod').value.trim();if(!produit){toast('Indique le produit');return}
+  const r={date:$('#f-date').value||today(),produit,coraux:[...S.fsel],note:$('#f-note').value.trim(),created:Date.now()};
+  const btn=e.submitter;if(btn)btn.disabled=true;
+  try{await repasRef().doc('r'+Date.now()).set(r);S.fsel.clear();$('#f-note').value='';toast('Repas enregistré');renderFeed()}
+  catch(err){toast(err?.code==='quota_exceeded'?'Espace de stockage plein':"Échec de l'enregistrement")}finally{if(btn)btn.disabled=false}};
+$('#p-save').onclick=async()=>{if(!S.db||!S.uid){toast("Connecte-toi à claude.ai pour enregistrer");return}
+  const produit=$('#p-prod').value.trim(),v=$('#p-ml').value.replace(',','.'),ml=v===''?null:+v;
+  const same=S.dose&&S.dose.produit===produit&&S.dose.ml===ml;if(same){toast('Rien de changé');return}
+  try{await doseRef().set({produit,ml,depuis:today()});toast(produit?'Dosage enregistré':'Dosage retiré')}catch{toast("Échec de l'enregistrement")}};
+function feedText(){
+  const r=[...S.repas].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15).map(x=>x.date+': '+x.produit+' → '+((x.coraux||[]).map(cname).filter(Boolean).join(', ')||'tout le bac')+(x.note?' ('+x.note+')':'')).join('\n');
+  return "\n\nNourrissages ciblés récents :\n"+(r||'aucun enregistré')+"\n\nDosage automatique : "+(S.dose?.produit?S.dose.produit+', '+(S.dose.ml??'?')+' mL/jour depuis le '+S.dose.depuis:'aucun');
+}
+
 /* ---------- données ---------- */
 const coralsRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('corals');
 const mesRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('mesures');
+const repasRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('repas');
+const doseRef=()=>S.db.doc('data/users/'+S.uid+'/dosage');
 function refresh(){S.tank=latest();renderBanner();renderList();if(!$('#v-detail').hidden)renderDetail();if(!$('#v-tank').hidden)renderTank()}
 renderCats();renderList();go('list');
 (async()=>{
@@ -417,6 +471,8 @@ renderCats();renderList();go('list');
   coralsRef().onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);warn('')}S.corals=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));refresh()},()=>{clearTimeout(tm);warn('Impossible de charger tes coraux pour le moment.')});
   db.doc('data/users/'+uid+'/tank').onSnapshot(s=>{S.tankDoc=s.exists?{...s.data()}:null;refresh()},()=>{});
   mesRef().onSnapshot(s=>{S.mes=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
+  repasRef().onSnapshot(s=>{S.repas=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},()=>{});
+  doseRef().onSnapshot(s=>{S.dose=s.exists?{...s.data()}:null;refresh()},()=>{});
 })();
 }
 </script>

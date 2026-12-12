@@ -166,6 +166,12 @@ details.box summary{cursor:pointer;min-height:28px}
     <div class="box" id="lsel"></div>
     <div class="box"><h3>Tes coraux</h3><div id="ltab"></div></div>
     <div class="box"><h3>Voisinage</h3><p class="note">Distances entre tes coraux placés, comparées à la portée de leurs tentacules balayeurs et à leur tendance à s'étaler.</p><div id="vois"></div><div class="row" style="margin-top:10px"><button type="button" class="sec" id="btnAgr">Analyser l'agressivité (IA)</button></div><div id="busyAgr"></div></div>
+    <div class="box"><h3>Pierres depuis une photo</h3>
+      <p class="note">Photo de face du bac, bien droite, de préférence lumières allumées. L'IA décompose le décor en grands blocs ; tu peux ensuite les ajuster à la main en vue de dessus.</p>
+      <label class="drop">📷 Photo de face du bac<input id="fileR" type="file" accept="image/*,.heic,.heif"></label>
+      <div id="busyR"></div>
+      <div class="row" style="margin-top:10px"><button type="button" id="rkPreset">Utiliser l'estimation de Claude (photo du 12/12)</button><button type="button" id="rkUndo" hidden>Annuler et revenir aux pierres d'avant</button></div>
+    </div>
     <div class="box"><h3>Avis sur ton éclairage</h3><div id="lavis"></div></div>
     <details class="box"><summary><b>Réglages du bac, des rampes et du programme</b></summary><form id="lset"></form></details>
   </section>
@@ -921,6 +927,23 @@ function renderBuy(){const{f}=S.buy,ck=buyCheck(f),V=[['ok','Oui, il ira bien da
       if(ck.z?.best){S.L.pl[id]={x:ck.z.best.x,y:ck.z.best.y,z:ck.z.best.z,auto:true,shade:false};saveL()}
       S.buy=null;fileB=null;$('#prevB').hidden=true;$('#nameB').value='';$('#buyOut').innerHTML='';toast('Ajouté'+(ck.z?.best?' et placé au meilleur endroit':''));go('detail',id)}
     catch{toast("Échec de l'enregistrement");bt.disabled=false}}}
+
+
+/* ---------- pierres depuis une photo ---------- */
+/* Estimation faite par Claude à partir de la photo de face du 12/12 (Reefer 250, 90 × 50 cm) */
+const ROCKS_1212=[{x:14,y:30,w:18,d:20,h:26},{x:29,y:28,w:22,d:22,h:21},{x:13,y:16,w:16,d:14,h:12},{x:47,y:26,w:14,d:14,h:10},{x:56,y:30,w:18,d:20,h:31},{x:71,y:30,w:18,d:20,h:31},{x:69,y:16,w:18,d:14,h:12}];
+let rocksPrev=null;
+function setRocks(list,label){const T=S.L.tank,H=Hw();rocksPrev=clone(S.L.rocks);
+  S.L.rocks=list.map((r,i)=>{const w=Math.max(4,Math.min(T.L,+r.w||10)),d=Math.max(4,Math.min(T.W,+r.d||10));return{id:'k'+Date.now()+i,x:Math.max(w/4,Math.min(T.L-w/4,+r.x||T.L/2)),y:Math.max(d/4,Math.min(T.W-d/4,+r.y||T.W/2)),w,d,h:Math.max(2,Math.min(H,+r.h||10))}});
+  S.lv.sel=null;S.lv.view='top';resnap();saveL();$('#rkUndo').hidden=false;renderLight();$('#lstage').scrollIntoView({behavior:'smooth'});toast(label)}
+$('#rkPreset').onclick=()=>setRocks(ROCKS_1212,S.L.rocks.length?'Pierres remplacées par mon estimation':'Pierres créées à partir de ta photo');
+$('#rkUndo').onclick=()=>{if(!rocksPrev)return;S.L.rocks=rocksPrev;rocksPrev=null;resnap();saveL();$('#rkUndo').hidden=true;renderLight();toast('Pierres restaurées')};
+$('#fileR').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!S.img){toast("L'IA ne peut pas lire d'images ici");return}
+  const bx=$('#busyR');let img;try{img=await prep(f,bx)}catch{toast(BADPHOTO);return}
+  busy(bx,"L'IA analyse ton décor…");const T=S.L.tank;
+  try{const r=await ask('Photo de face d\'un aquarium récifal de '+T.L+' cm de long, '+T.W+' cm de profondeur, avec '+Hw()+' cm d\'eau au-dessus du sable. Décompose le décor de pierres en 3 à 10 grands blocs, chacun modélisé par une demi-ellipsoïde posée sur le sable. Pour chaque bloc donne en cm : x = centre depuis la vitre de gauche, y = centre depuis la vitre avant (estime la profondeur avec la perspective, les ombres et ce qui passe devant ou derrière), w = largeur gauche-droite, d = profondeur avant-arrière, h = hauteur du sommet au-dessus du sable (repère-toi sur la surface de l\'eau). Ignore les coraux eux-mêmes, sauf s\'ils forment une masse importante. Une arche : un bloc pour chaque pilier. Réponds uniquement en JSON : {"rocks":[{"x":n,"y":n,"w":n,"d":n,"h":n}],"note":"1 phrase sur ce qui est incertain"}',[img]);
+    if(!Array.isArray(r?.rocks)||!r.rocks.length)throw{code:'invalid_json'};setRocks(r.rocks.slice(0,12),r.rocks.length+' pierres créées. '+(r.note||''))}
+  catch(err){toast(errMsg(err))}finally{busy(bx)}};
 
 /* ---------- données ---------- */
 const coralsRef=()=>S.db.doc('data/users/'+S.uid+'/reef').collection('corals');
